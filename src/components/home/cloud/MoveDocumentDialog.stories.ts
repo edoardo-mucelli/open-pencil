@@ -1,10 +1,9 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 import { ref } from 'vue'
 
 import type { MoveState } from '@/app/cloud/documents/move'
 import type { SaveDestination } from '@/components/save-to/types'
-
-import preview from '#storybook/preview'
 
 import MoveDocumentDialog from './MoveDocumentDialog.vue'
 
@@ -35,7 +34,7 @@ const destinations = [
   workspace('brand', 'Brand archive', 'editor')
 ]
 
-const meta = preview.type<{ args: Args }>().meta({
+const meta = {
   title: 'App/Cloud/Move Document Dialog',
   tags: ['autodocs'],
   args: {
@@ -53,16 +52,19 @@ const meta = preview.type<{ args: Args }>().meta({
         <MoveDocumentDialog :open="true" v-model:destination="destination" :name="args.name" :destinations="args.destinations" :state="args.state" @move="args.onMove" />
       </div>`
   })
-})
+} satisfies Meta<Args>
 
-export const ChooseWorkspace = meta.story()
-export const Moving = meta.story({ args: { state: { kind: 'moving' } } })
-export const NotMovable = meta.story({
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const ChooseWorkspace: Story = {}
+export const Moving: Story = { args: { state: { kind: 'moving' } } }
+export const NotMovable: Story = {
   args: { state: { kind: 'error', failure: 'not-movable' } }
-})
-export const Forbidden = meta.story({ args: { state: { kind: 'error', failure: 'forbidden' } } })
-export const StorageFull = meta.story({ args: { state: { kind: 'error', failure: 'quota' } } })
-export const Unavailable = meta.story({
+}
+export const Forbidden: Story = { args: { state: { kind: 'error', failure: 'forbidden' } } }
+export const StorageFull: Story = { args: { state: { kind: 'error', failure: 'quota' } } }
+export const Unavailable: Story = {
   args: { state: { kind: 'error', failure: 'unavailable' } }
-})
-export const NoOtherWorkspace = meta.story({ args: { destinations: [], destination: '' } })
+}
+export const NoOtherWorkspace: Story = { args: { destinations: [], destination: '' } }

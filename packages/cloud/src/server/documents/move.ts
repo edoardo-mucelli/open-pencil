@@ -1,7 +1,6 @@
 import type { DocumentSummary } from '#cloud/contract'
 import { workspaceRoleCan } from '#cloud/server/auth/access-control'
 import type { CloudDatabase } from '#cloud/server/db'
-import { INSERT_BATCH } from '#cloud/server/db/batches'
 import {
   canMoveDocument,
   resolveDocumentAccess,
@@ -27,6 +26,9 @@ import { chunk, uniq } from 'es-toolkit'
 import type { Kysely, Transaction } from 'kysely'
 
 type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
+
+/** How many rows one insert carries, well under a statement's limit of parameters. */
+const INSERT_BATCH = 500
 
 /** How many times a move starts over when the document's images change under its plan. */
 const MOVE_ATTEMPTS = 3
