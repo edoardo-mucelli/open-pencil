@@ -1,7 +1,7 @@
 import type { CloudDatabase } from '#cloud/server/db'
 import { INSERT_BATCH } from '#cloud/server/db/batches'
 import { lockForTransaction } from '#cloud/server/db/expressions'
-import { chunk, sumBy } from 'es-toolkit'
+import { chunk, sumBy, uniq } from 'es-toolkit'
 import type { Kysely, Transaction } from 'kysely'
 
 export class StorageQuotaExceededError extends Error {
@@ -176,6 +176,52 @@ export function createStorageQuotaService(database: Kysely<CloudDatabase>) {
     /** What `ownerId` holds and has reserved across every workspace they own. */
     async account(ownerId: string): Promise<StorageQuotaSnapshot> {
       return usage(database, ownerId)
+    },
+
+    /**
+     * Takes the allowance lock of each workspace's owner, in one order, and answers who they are:
+     * an ownership transfer holds the same locks, so an owner read here stays put until the
+     * transaction ends.
+     */
+    async lockOwnersInTransaction(
+      transaction: Transaction<CloudDatabase>,
+      workspaceIds: readonly string[]
+    ): Promise<Map<string, string>> {
+      const read = async () => {
+        const owners = new Map<string, string>()
+        for (const workspaceId of workspaceIds) {
+          const ownerId = await ownerOf(transaction, workspaceId)
+          if (ownerId === null) throw new Error('Workspace not found')
+          owners.set(workspaceId, ownerId)
+        }
+        return owners
+      }
+      let owners = await read()
+      for (;;) {
+        for (const ownerId of uniq([...owners.values()]).toSorted()) {
+          await lockStorageAllowance(transaction, ownerId)
+        }
+        const current = await read()
+        if ([...owners].every(([workspaceId, ownerId]) => current.get(workspaceId) === ownerId)) {
+          return owners
+        }
+        owners = current
+      }
+    },
+
+    /**
+     * Refuses `addedBytes` that would take what `ownerId` holds and has reserved past
+     * `maximumBytes`, as a reservation does; the caller holds the owner's allowance lock.
+     */
+    async checkAllowanceInTransaction(
+      transaction: Transaction<CloudDatabase>,
+      input: { ownerId: string; addedBytes: number; maximumBytes: number | null }
+    ): Promise<void> {
+      if (input.maximumBytes === null || input.addedBytes <= 0) return
+      const held = await usage(transaction, input.ownerId)
+      if (held.committedBytes + held.reservedBytes + input.addedBytes > input.maximumBytes) {
+        throw new StorageQuotaExceededError('Workspace storage quota exceeded')
+      }
     },
 
     async reserve(input: StorageReservation): Promise<void> {

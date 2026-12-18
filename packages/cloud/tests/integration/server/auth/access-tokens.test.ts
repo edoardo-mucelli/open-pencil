@@ -118,6 +118,15 @@ describe('personal access tokens', () => {
         byToken(token).session.servicesToken({ body: { workspaceId: crypto.randomUUID() } })
       )
     ).toMatchObject({ status: 401 })
+    // Moving a document between workspaces is a session's, so an app never takes one out of its own.
+    expect(
+      await outcome(
+        byToken(token).documents.move({
+          params: { documentId: crypto.randomUUID() },
+          body: { workspaceId: crypto.randomUUID() }
+        })
+      )
+    ).toMatchObject({ status: 401 })
     expect(await outcome(byToken(token).session.session())).toBe('ok')
     expect((await send('/api/auth/api-key/list', { token })).status).toBe(404)
     expect(

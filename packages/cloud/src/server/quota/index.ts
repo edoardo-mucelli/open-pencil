@@ -4,7 +4,11 @@ export {
   type StorageLimitNoticeResult,
   type StorageLimitNoticeService
 } from './notices'
-export { createStorageReconciliationService, type StorageReconciliation } from './reconcile'
+export {
+  createStorageReconciliationService,
+  workspaceStoredBytes,
+  type StorageReconciliation
+} from './reconcile'
 export {
   createStorageQuotaService,
   StorageQuotaExceededError,

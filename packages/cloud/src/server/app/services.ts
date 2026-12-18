@@ -147,7 +147,8 @@ export function createAppServices(services: CloudServices) {
       leaseDurationMs: config.cleanupLeaseDurationMs,
       reportError: services.reportError
     },
-    reportError: services.reportError
+    reportError: services.reportError,
+    communityWorkspaceId: config.community?.workspaceId ?? null
   })
   const versions = createDocumentVersionService(database, objects, {
     policy,

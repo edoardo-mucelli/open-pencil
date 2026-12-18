@@ -15,6 +15,7 @@ export {
   DocumentForbiddenError,
   DocumentInTrashError,
   DocumentNotFoundError,
+  DocumentNotMovableError,
   UploadInvalidError
 } from './errors'
 export { createDocumentService, type DocumentService } from './service'

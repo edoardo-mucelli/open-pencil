@@ -12,6 +12,7 @@ import {
   documentImageLinkSchema,
   documentSummarySchema,
   imageUploadOfferSchema,
+  moveDocumentSchema,
   objectUploadSchema,
   requestImageLinksSchema,
   requestImageUploadsSchema,
@@ -20,7 +21,7 @@ import {
   updateDocumentSchema,
   workspaceUsageSchema
 } from '../documents'
-import { DOCUMENT_ERRORS } from './errors'
+import { DOCUMENT_ERRORS, MOVE_ERRORS } from './errors'
 import { documentParamsSchema, uploadParamsSchema, workspaceParamsSchema } from './params'
 import { at } from './route'
 
@@ -55,6 +56,11 @@ export const documentsContract = {
   update: route
     .meta(at('PATCH', '/documents/{documentId}', { successStatus: 204 }))
     .input(v.object({ params: documentParamsSchema, body: updateDocumentSchema })),
+  move: route
+    .errors(MOVE_ERRORS)
+    .meta(at('POST', '/documents/{documentId}/move'))
+    .input(v.object({ params: documentParamsSchema, body: moveDocumentSchema }))
+    .output(documentResultSchema),
   remove: route
     .meta(at('DELETE', '/documents/{documentId}', { successStatus: 204 }))
     .input(v.object({ params: documentParamsSchema })),

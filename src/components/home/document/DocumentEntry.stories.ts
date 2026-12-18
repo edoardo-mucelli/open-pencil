@@ -12,7 +12,7 @@ const meta = preview
       view: 'grid' | 'list'
       disabled?: boolean
       previewURL?: string
-      menu?: { actions: string; delete: string }
+      menu?: { actions: string; delete: string; move?: string }
     }
   }>()
   .meta({
@@ -35,6 +35,8 @@ export const Disabled = meta.story({ args: { disabled: true } })
 const menu = { actions: 'Actions for Design system', delete: 'Delete' }
 export const WithMenu = meta.story({ args: { menu } })
 export const ListWithMenu = meta.story({ args: { view: 'list', menu } })
+/** A Cloud document's menu offers moving it above Delete. */
+export const WithMove = meta.story({ args: { menu: { ...menu, move: 'Move to…' } } })
 
 /** A 16×9 indigo PNG, so a story shows a preview without a server. */
 const PREVIEW_URL =

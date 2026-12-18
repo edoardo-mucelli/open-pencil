@@ -76,6 +76,7 @@
   "deleteDocumentConfirmation": "Supprimer « {name} » ?",
   "deleteDocumentDescription": "Le document est supprimé pour toutes les personnes qui peuvent l’ouvrir. Cette action est irréversible.",
   "deleteDocumentFailed": "Impossible de supprimer « {name} ». Réessayez.",
+  "moveDocument": "Déplacer vers…",
   "saveAsPrompt": "Enregistrer sous :",
   "browserFileAPINotSupported": "Votre navigateur ne prend pas en charge l’API de fichiers locaux. Les fichiers seront téléchargés au lieu d’être enregistrés sur place."
 }

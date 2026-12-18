@@ -6,6 +6,7 @@ import {
   DocumentInTrashError,
   DocumentKindMismatchError,
   DocumentNotFoundError,
+  DocumentNotMovableError,
   DocumentPurgeFailedError,
   UploadInvalidError
 } from '#cloud/server/documents/errors'
@@ -21,6 +22,7 @@ function documentErrorCode(error: unknown): CloudAPIErrorCode | null {
   if (error instanceof DocumentForbiddenError) return 'forbidden'
   if (error instanceof DocumentConflictError) return 'revision_conflict'
   if (error instanceof DocumentInTrashError) return 'document_in_trash'
+  if (error instanceof DocumentNotMovableError) return 'document_not_movable'
   if (error instanceof StorageQuotaExceededError) return 'storage_quota_exceeded'
   // Reported where cleanup failed, so the request handler doesn't report it again.
   if (error instanceof DocumentPurgeFailedError) return 'purge_failed'
@@ -73,6 +75,13 @@ export function createDocumentProcedures(service: DocumentService) {
     update: documents.update.handler(async ({ context, input }) => {
       await service.update(context.actor.userId, input.params.documentId, input.body)
     }),
+    move: documents.move.handler(async ({ context, input }) => ({
+      document: await service.move(
+        context.actor.userId,
+        input.params.documentId,
+        input.body.workspaceId
+      )
+    })),
     remove: documents.remove.handler(async ({ context, input }) => {
       await service.remove(context.actor.userId, input.params.documentId)
     }),

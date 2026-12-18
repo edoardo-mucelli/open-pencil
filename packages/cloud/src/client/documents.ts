@@ -53,6 +53,10 @@ export function createDocumentRequests(
     async updateDocument(documentId: string, input: UpdateDocumentInput): Promise<void> {
       await contract.update({ params: { documentId }, body: input })
     },
+    /** Moves a document to another workspace the person may create in, keeping its history and shares. */
+    async moveDocument(documentId: string, workspaceId: string): Promise<DocumentSummary> {
+      return (await contract.move({ params: { documentId }, body: { workspaceId } })).document
+    },
     async deleteDocument(documentId: string): Promise<void> {
       await contract.remove({ params: { documentId } })
     },

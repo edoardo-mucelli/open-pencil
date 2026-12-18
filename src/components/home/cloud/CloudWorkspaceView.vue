@@ -29,7 +29,8 @@ const {
   usage = null,
   state = 'ready',
   canCreate = false,
-  canDelete = false
+  canDelete = false,
+  canMove = false
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -42,12 +43,15 @@ const {
   canCreate?: boolean
   /** The person may delete the designs listed here. */
   canDelete?: boolean
+  /** The person may ask to move the designs listed here to another workspace. */
+  canMove?: boolean
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
+  move: [document: CloudDocumentRow]
   newDesign: []
   members: []
   refresh: []
@@ -61,7 +65,8 @@ const menu = (document: CloudDocumentRow) =>
   canDelete
     ? {
         actions: files.value.documentActions({ name: document.name }),
-        delete: files.value.deleteDocument
+        delete: files.value.deleteDocument,
+        move: canMove ? files.value.moveDocument : undefined
       }
     : undefined
 const conflicts = computed(() => documents.filter((document) => document.sync === 'conflict'))
@@ -208,6 +213,7 @@ const metadata = (document: CloudDocumentRow) =>
         :menu="menu(document)"
         @open="emit('open', document)"
         @delete="emit('delete', document)"
+        @move="emit('move', document)"
       >
         <template #status>
           <Tip v-if="document.permission === 'view'" :label="t.homeViewOnlyTip">

@@ -76,6 +76,7 @@
   "deleteDocumentConfirmation": "Eliminare «{name}»?",
   "deleteDocumentDescription": "Il documento viene eliminato per tutti coloro che possono aprirlo. L’operazione non può essere annullata.",
   "deleteDocumentFailed": "Impossibile eliminare «{name}». Riprova.",
+  "moveDocument": "Sposta in…",
   "saveAsPrompt": "Salva con nome:",
   "browserFileAPINotSupported": "Il browser non supporta l’API dei file locali. I file verranno scaricati anziché salvati nella posizione corrente."
 }

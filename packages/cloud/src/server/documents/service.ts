@@ -26,6 +26,7 @@ import {
   revisionImageDownloads
 } from '#cloud/server/documents/images'
 import { createDocumentLibraries } from '#cloud/server/documents/libraries/service'
+import { createDocumentMove } from '#cloud/server/documents/move'
 import {
   findDocument,
   insertDocument,
@@ -61,6 +62,8 @@ export type DocumentServiceOptions = {
   trash?: DocumentTrashOptions
   /** Where cleanup the service runs itself, such as of expired uploads, reports a failure. */
   reportError?: CloudErrorReporter
+  /** The workspace the community gallery lists; its documents may not move out of it. */
+  communityWorkspaceId?: string | null
 }
 
 /**
@@ -116,6 +119,7 @@ export function createDocumentService(
     quota,
     options
   })
+  const mover = createDocumentMove(database, objects, quota, options)
   /** Links for images a live room names, by checksum. */
   async function imageLinksOf(documentId: string, checksums: string[]) {
     const expiresAt = new Date(Date.now() + DOWNLOAD_LIFETIME_MS)
@@ -270,6 +274,14 @@ export function createDocumentService(
         .where('id', '=', documentId)
         .where('deletedAt', 'is', null)
         .execute()
+    },
+
+    /**
+     * Moves the document to another workspace the person may create in, for its owner and the
+     * administrators of its workspace: its ID, history, comments, grants, and share links stay.
+     */
+    move(userId: string, documentId: string, workspaceId: string): Promise<DocumentSummary> {
+      return mover.move(userId, documentId, workspaceId)
     },
 
     async remove(userId: string, documentId: string): Promise<void> {
