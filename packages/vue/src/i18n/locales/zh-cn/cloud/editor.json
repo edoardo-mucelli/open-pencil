@@ -253,6 +253,9 @@
     "many": "{count} 个文件在两处被修改"
   },
   "homeReview": "查看",
+  "homeFolderCount": {
+    "many": "{count} 个文档"
+  },
   "homeLoadingFiles": "正在加载文件",
   "homeEmptyWorkspace": "{workspace} 中还没有文件",
   "homeEmptyWorkspaceDescription": "在此创建设计，或通过“文件”菜单将打开的文件保存到此工作区。",

@@ -257,6 +257,10 @@
     "many": "{count} Dateien wurden an zwei Stellen geändert"
   },
   "homeReview": "Prüfen",
+  "homeFolderCount": {
+    "one": "{count} Dokument",
+    "many": "{count} Dokumente"
+  },
   "homeLoadingFiles": "Dateien werden geladen",
   "homeEmptyWorkspace": "Noch keine Dateien in {workspace}",
   "homeEmptyWorkspaceDescription": "Erstelle hier ein Design oder speichere eine geöffnete Datei über das Menü „Datei“ in diesem Arbeitsbereich.",

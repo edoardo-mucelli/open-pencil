@@ -261,6 +261,11 @@
     "many": "{count} файлов изменены в двух местах"
   },
   "homeReview": "Просмотреть",
+  "homeFolderCount": {
+    "one": "{count} документ",
+    "few": "{count} документа",
+    "many": "{count} документов"
+  },
   "homeLoadingFiles": "Загрузка файлов",
   "homeEmptyWorkspace": "В пространстве {workspace} пока нет файлов",
   "homeEmptyWorkspaceDescription": "Создайте здесь дизайн или сохраните открытый файл в это рабочее пространство через меню «Файл».",

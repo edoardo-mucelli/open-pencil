@@ -77,3 +77,22 @@ export const previewDocuments: CloudDocumentRow[] = [
     permission: 'edit'
   }
 ]
+
+/** Files named after the folders they sit in, as a workspace with a few projects names them. */
+export const folderDocuments: CloudDocumentRow[] = [
+  ['Doop / 0.2 Flashcards desktop / 1 di 4', 220, 'Edited 2 hours ago', 'Ana'],
+  ['Doop / 0.2 Flashcards desktop / 2 di 4', 200, 'Edited 2 hours ago', 'Ana'],
+  ['Doop / 0.2 Flashcards desktop / 3 di 4', 180, 'Edited yesterday', 'You'],
+  ['Doop / 0.2 Flashcards desktop / 4 di 4', 160, 'Edited yesterday', 'You'],
+  ['Doop / Archivio / [OLD] Onboarding', 30, 'Edited last month', 'Ben'],
+  ['Prodotto / Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
+  ['Loose document', 340, 'Edited last week', 'You']
+].map(([name, hue, editedAt, editedBy], index) => ({
+  id: `folder-${index}`,
+  name: String(name),
+  previewURL: preview(Number(hue)),
+  editedAt: String(editedAt),
+  editedBy: String(editedBy),
+  sync: 'synced' as const,
+  permission: 'edit' as const
+}))

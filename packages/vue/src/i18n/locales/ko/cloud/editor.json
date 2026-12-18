@@ -325,6 +325,9 @@
     "many": "파일 {count}개가 두 곳에서 변경되었습니다"
   },
   "homeReview": "검토",
+  "homeFolderCount": {
+    "many": "문서 {count}개"
+  },
   "homeLoadingFiles": "파일 불러오는 중",
   "homeEmptyWorkspace": "{workspace}에 아직 파일이 없습니다",
   "homeEmptyWorkspaceDescription": "여기에서 디자인을 새로 만들거나, 파일 메뉴에서 열려 있는 파일을 이 워크스페이스에 저장하세요.",

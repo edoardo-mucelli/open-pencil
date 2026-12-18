@@ -14,7 +14,7 @@ import AppButton from '@/components/ui/button/AppButton.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
 
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
-import { previewDocuments } from './preview-data'
+import { folderDocuments, previewDocuments } from './preview-data'
 import type { CloudDocumentRow, HomeCloudAccount, HomeLocation } from './types'
 
 type Args = {
@@ -25,6 +25,8 @@ type Args = {
   title: string
   subtitle?: string
   role?: string | null
+  /** The workspace whose files are grouped into folders by their names. */
+  folderScope?: string | null
   documents: CloudDocumentRow[]
   state: 'loading' | 'ready' | 'offline' | 'error'
   usage: { usedBytes: number; totalBytes: number | null } | null
@@ -118,6 +120,7 @@ const meta = {
             :documents="args.documents"
             :state="args.state"
             :usage="args.usage"
+            :folder-scope="args.folderScope"
             @open="args.onOpen"
           />
         </HomeLayout>
@@ -132,6 +135,11 @@ export const Workspace: Story = {}
 
 export const NeedsAttention: Story = {
   args: { documents: previewDocuments }
+}
+
+/** Names with a " / " become folders, two levels deep; a search lists the files flat instead. */
+export const Folders: Story = {
+  args: { documents: folderDocuments, subtitle: '7 files', folderScope: 'design' }
 }
 
 export const Offline: Story = {

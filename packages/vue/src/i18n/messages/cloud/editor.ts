@@ -397,6 +397,11 @@ export const cloudMessageDefaults = {
     many: '{count} files were changed in two places'
   }),
   homeReview: 'Review',
+  // The documents inside a folder of a workspace's file list, subfolders included.
+  homeFolderCount: count({
+    one: '{count} document',
+    many: '{count} documents'
+  }),
   homeLoadingFiles: 'Loading files',
   homeEmptyWorkspace: params('No files in {workspace} yet'),
   homeEmptyWorkspaceDescription:

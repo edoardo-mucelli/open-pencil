@@ -261,6 +261,11 @@
     "many": "{count} plików zostało zmienionych w dwóch miejscach"
   },
   "homeReview": "Przejrzyj",
+  "homeFolderCount": {
+    "one": "{count} dokument",
+    "few": "{count} dokumenty",
+    "many": "{count} dokumentów"
+  },
   "homeLoadingFiles": "Ładowanie plików",
   "homeEmptyWorkspace": "W obszarze {workspace} nie ma jeszcze plików",
   "homeEmptyWorkspaceDescription": "Utwórz tu projekt lub zapisz otwarty plik w tym obszarze roboczym z menu „Plik”.",

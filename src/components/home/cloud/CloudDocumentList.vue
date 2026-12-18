@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { useMessages } from '@open-pencil/vue/i18n'
+
+import type { FolderEntry } from '@/app/home/folders'
+import DocumentEntry from '@/components/home/document/DocumentEntry.vue'
+import Tip from '@/components/ui/overlay/Tip.vue'
+
+import CloudSyncIcon from './CloudSyncIcon.vue'
+import type { CloudDocumentRow } from './types'
+
+/**
+ * Cloud documents laid out as a grid of cards or a list, each under the name it goes by here: the
+ * whole name, or the part a folder leaves.
+ */
+const {
+  entries,
+  view,
+  canDelete = false
+} = defineProps<{
+  entries: readonly FolderEntry<CloudDocumentRow>[]
+  view: 'grid' | 'list'
+  /** The person may delete the documents listed here. */
+  canDelete?: boolean
+}>()
+const emit = defineEmits<{
+  open: [document: CloudDocumentRow]
+  delete: [document: CloudDocumentRow]
+}>()
+
+const t = useMessages('cloud/editor')
+const files = useMessages('files')
+// The menu and the delete confirmation name the whole document, wherever it is listed.
+const menu = (document: CloudDocumentRow) =>
+  canDelete
+    ? {
+        actions: files.value.documentActions({ name: document.name }),
+        delete: files.value.deleteDocument
+      }
+    : undefined
+const metadata = (document: CloudDocumentRow) =>
+  document.editedBy ? `${document.editedAt} · ${document.editedBy}` : document.editedAt
+</script>
+
+<template>
+  <div
+    :class="
+      view === 'grid'
+        ? 'grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]'
+        : 'overflow-hidden rounded-lg border border-border'
+    "
+  >
+    <DocumentEntry
+      v-for="{ item: document, label } in entries"
+      :key="document.id"
+      :view="view"
+      :name="label"
+      :kind="document.kind"
+      :metadata="metadata(document)"
+      :previewURL="document.previewURL"
+      :menu="menu(document)"
+      @open="emit('open', document)"
+      @delete="emit('delete', document)"
+    >
+      <template #status>
+        <Tip v-if="document.permission === 'view'" :label="t.homeViewOnlyTip">
+          <icon-lucide-eye class="size-3" role="img" :aria-label="t.viewOnly" />
+        </Tip>
+        <Tip v-if="document.libraryName" :label="t.homeLibraryTip({ name: document.libraryName })">
+          <icon-lucide-library
+            class="size-3 text-component"
+            role="img"
+            :aria-label="t.homeLibraryTip({ name: document.libraryName })"
+          />
+        </Tip>
+        <Tip v-if="document.shared" :label="t.homeSharedTip">
+          <icon-lucide-users class="size-3" role="img" :aria-label="t.homeShared" />
+        </Tip>
+        <CloudSyncIcon :state="document.sync" />
+      </template>
+    </DocumentEntry>
+  </div>
+</template>

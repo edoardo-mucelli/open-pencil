@@ -329,6 +329,10 @@
     "many": "{count} arquivos foram alterados em dois lugares"
   },
   "homeReview": "Revisar",
+  "homeFolderCount": {
+    "one": "{count} documento",
+    "many": "{count} documentos"
+  },
   "homeLoadingFiles": "Carregando arquivos",
   "homeEmptyWorkspace": "Ainda não há arquivos em {workspace}",
   "homeEmptyWorkspaceDescription": "Crie um design aqui ou salve um arquivo aberto neste espaço de trabalho pelo menu Arquivo.",

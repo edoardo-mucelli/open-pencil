@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useMessages } from '@open-pencil/vue/i18n'
+import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
+import { groupDocumentsByFolder } from '@/app/home/folders'
+import { useOpenFolders } from '@/app/home/open-folders'
 import { formatStorageBytes } from '@/app/storage/format-bytes'
-import DocumentEntry from '@/components/home/document/DocumentEntry.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
 import AppAlert from '@/components/ui/feedback/AppAlert.vue'
 import AppBadge from '@/components/ui/feedback/AppBadge.vue'
 import AppPlaceholder from '@/components/ui/feedback/AppPlaceholder.vue'
 import AppProgress from '@/components/ui/feedback/AppProgress.vue'
-import Tip from '@/components/ui/overlay/Tip.vue'
 import SegmentedControl from '@/components/ui/select/SegmentedControl.vue'
 
-import CloudSyncIcon from './CloudSyncIcon.vue'
+import CloudDocumentList from './CloudDocumentList.vue'
+import CloudFolder from './CloudFolder.vue'
 import type { CloudDocumentRow } from './types'
 
 /**
@@ -29,7 +30,8 @@ const {
   usage = null,
   state = 'ready',
   canCreate = false,
-  canDelete = false
+  canDelete = false,
+  folderScope = null
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -42,6 +44,11 @@ const {
   canCreate?: boolean
   /** The person may delete the designs listed here. */
   canDelete?: boolean
+  /**
+   * The workspace whose files are grouped into folders by their names, under which each folder's
+   * open state is kept; none lists the files flat, as a search does.
+   */
+  folderScope?: string | null
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
@@ -56,14 +63,6 @@ const emit = defineEmits<{
 
 const t = useMessages('cloud/editor')
 const common = useMessages('common')
-const files = useMessages('files')
-const menu = (document: CloudDocumentRow) =>
-  canDelete
-    ? {
-        actions: files.value.documentActions({ name: document.name }),
-        delete: files.value.deleteDocument
-      }
-    : undefined
 const conflicts = computed(() => documents.filter((document) => document.sync === 'conflict'))
 const usageLabel = computed(() => {
   if (!usage) return null
@@ -72,8 +71,21 @@ const usageLabel = computed(() => {
     ? t.value.homeUsageUsed({ used })
     : t.value.homeUsageOf({ used, total: formatStorageBytes(usage.totalBytes) })
 })
-const metadata = (document: CloudDocumentRow) =>
-  document.editedBy ? `${document.editedAt} · ${document.editedBy}` : document.editedAt
+const { locale } = useLocale()
+const flat = computed(() => documents.map((item) => ({ item, label: item.name })))
+const tree = computed(() =>
+  folderScope === null
+    ? null
+    : groupDocumentsByFolder(documents, (document) => document.name, locale.value)
+)
+// A workspace that is one folder shows it open; with more, or with loose files, all start closed.
+const openFolders = useOpenFolders(
+  () => folderScope ?? '',
+  () => {
+    const [only, ...others] = tree.value?.folders ?? []
+    return only && !others.length && !tree.value?.documents.length ? [only.path] : []
+  }
+)
 </script>
 
 <template>
@@ -188,46 +200,35 @@ const metadata = (document: CloudDocumentRow) =>
       </template>
     </AppPlaceholder>
 
-    <div
-      v-else
-      :class="
-        view === 'grid'
-          ? 'grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]'
-          : 'overflow-hidden rounded-lg border border-border'
-      "
-    >
-      <DocumentEntry
-        v-for="document in documents"
-        :key="document.id"
+    <div v-else-if="tree" class="flex min-w-0 flex-col gap-5">
+      <CloudFolder
+        v-for="folder in tree.folders"
+        :key="folder.path"
+        :folder="folder"
         :view="view"
-        :name="document.name"
-        :kind="document.kind"
-        :metadata="metadata(document)"
-        :previewURL="document.previewURL"
-        :menu="menu(document)"
-        @open="emit('open', document)"
-        @delete="emit('delete', document)"
-      >
-        <template #status>
-          <Tip v-if="document.permission === 'view'" :label="t.homeViewOnlyTip">
-            <icon-lucide-eye class="size-3" role="img" :aria-label="t.viewOnly" />
-          </Tip>
-          <Tip
-            v-if="document.libraryName"
-            :label="t.homeLibraryTip({ name: document.libraryName })"
-          >
-            <icon-lucide-library
-              class="size-3 text-component"
-              role="img"
-              :aria-label="t.homeLibraryTip({ name: document.libraryName })"
-            />
-          </Tip>
-          <Tip v-if="document.shared" :label="t.homeSharedTip">
-            <icon-lucide-users class="size-3" role="img" :aria-label="t.homeShared" />
-          </Tip>
-          <CloudSyncIcon :state="document.sync" />
-        </template>
-      </DocumentEntry>
+        :can-delete="canDelete"
+        :is-open="openFolders.isOpen"
+        @open="emit('open', $event)"
+        @delete="emit('delete', $event)"
+        @toggle="openFolders.setOpen"
+      />
+      <CloudDocumentList
+        v-if="tree.documents.length"
+        :entries="tree.documents"
+        :view="view"
+        :can-delete="canDelete"
+        @open="emit('open', $event)"
+        @delete="emit('delete', $event)"
+      />
     </div>
+
+    <CloudDocumentList
+      v-else
+      :entries="flat"
+      :view="view"
+      :can-delete="canDelete"
+      @open="emit('open', $event)"
+      @delete="emit('delete', $event)"
+    />
   </section>
 </template>

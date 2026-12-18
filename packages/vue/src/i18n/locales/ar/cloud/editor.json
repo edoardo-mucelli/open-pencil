@@ -345,6 +345,14 @@
     "other": "تم تغيير {count} ملف في مكانين"
   },
   "homeReview": "مراجعة",
+  "homeFolderCount": {
+    "zero": "لا توجد مستندات",
+    "one": "مستند واحد",
+    "two": "مستندان",
+    "few": "{count} مستندات",
+    "many": "{count} مستندًا",
+    "other": "{count} مستند"
+  },
   "homeLoadingFiles": "جارٍ تحميل الملفات",
   "homeEmptyWorkspace": "لا توجد ملفات في {workspace} بعد",
   "homeEmptyWorkspaceDescription": "أنشئ تصميمًا هنا، أو احفظ ملفًا مفتوحًا في مساحة العمل هذه من قائمة «ملف».",

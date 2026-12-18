@@ -181,6 +181,7 @@ function refresh() {
     :usage="usage"
     :can-create="workspace.role !== 'viewer'"
     :can-delete="workspace.role !== 'viewer'"
+    :folder-scope="query ? null : workspace.id"
     @open="open"
     @delete="requestDelete"
     @members="openWorkspaceMembers(serverId, workspace.id)"

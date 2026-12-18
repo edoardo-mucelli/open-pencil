@@ -257,6 +257,10 @@
     "many": "{count} fichiers ont été modifiés à deux endroits"
   },
   "homeReview": "Examiner",
+  "homeFolderCount": {
+    "one": "{count} document",
+    "many": "{count} documents"
+  },
   "homeLoadingFiles": "Chargement des fichiers",
   "homeEmptyWorkspace": "Aucun fichier dans {workspace} pour le moment",
   "homeEmptyWorkspaceDescription": "Créez un design ici, ou enregistrez un fichier ouvert dans cet espace de travail depuis le menu Fichier.",
