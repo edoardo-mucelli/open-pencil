@@ -46,11 +46,12 @@ const {
   /**
    * Labels of the entry's menu, opened from its ⋯ button or by right-clicking; none without them.
    * `destructive: false` marks an item that only takes the entry off a list, such as Recents.
+   * `move` adds an item above Delete that asks where to move the entry to.
    */
-  menu?: { actions: string; delete: string; destructive?: boolean }
+  menu?: { actions: string; delete: string; move?: string; destructive?: boolean }
   class?: HTMLAttributes['class']
 }>()
-const emit = defineEmits<{ open: []; delete: [] }>()
+const emit = defineEmits<{ open: []; delete: []; move: [] }>()
 const styles = computed(() => documentEntry({ view, kind }))
 const files = useMessages('files')
 const kindLabel = computed(() =>
@@ -62,12 +63,14 @@ const kindLabel = computed(() =>
       }[kind]
     : null
 )
-const menuUI = computed(() =>
-  useMenuUI({
+const menuUI = computed(() => {
+  const ui = useMenuUI({
     content: 'min-w-40',
     item: menu?.destructive === false ? 'justify-start gap-2' : 'justify-start gap-2 text-error'
   })
-)
+  // Moving is not destructive, whatever Delete is.
+  return { ...ui, moveItem: useMenuUI({ item: 'justify-start gap-2' }).item }
+})
 </script>
 
 <template>
@@ -133,6 +136,15 @@ const menuUI = computed(() =>
             <DropdownMenuContent align="end" :side-offset="4" :class="menuUI.content">
               <MenuScrollArea>
                 <DropdownMenuItem
+                  v-if="menu.move"
+                  :class="menuUI.moveItem"
+                  data-test-id="home-document-move"
+                  @select="emit('move')"
+                >
+                  <icon-lucide-folder-input :class="menuUI.icon" />
+                  {{ menu.move }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   :class="menuUI.item"
                   data-test-id="home-document-delete"
                   @select="emit('delete')"
@@ -149,6 +161,10 @@ const menuUI = computed(() =>
       <ContextMenuPortal v-if="menu">
         <ContextMenuContent :class="menuUI.content">
           <MenuScrollArea>
+            <ContextMenuItem v-if="menu.move" :class="menuUI.moveItem" @select="emit('move')">
+              <icon-lucide-folder-input :class="menuUI.icon" />
+              {{ menu.move }}
+            </ContextMenuItem>
             <ContextMenuItem :class="menuUI.item" @select="emit('delete')">
               <icon-lucide-trash-2 v-if="menu.destructive !== false" :class="menuUI.icon" />
               <icon-lucide-x v-else :class="menuUI.icon" />

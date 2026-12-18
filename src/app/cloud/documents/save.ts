@@ -12,33 +12,40 @@ import { cloudAPIClient, checkedCloudConnection, cloudConnection } from '../sess
 import { CLOUD_STORAGE_PROVIDER_ID } from '../sessions/token'
 
 /**
+ * The workspaces of one signed-in server, as places a document can go; none while the person is
+ * not signed in to it.
+ */
+export function cloudServerDestinations(serverId: string): SaveDestination[] {
+  const server = findCloudServer(serverId)
+  const connection = cloudConnection(serverId)
+  if (!server || connection.state !== 'signed-in') return []
+  const place = { id: server.id, label: cloudServerHost(server.url) }
+  const gallery = connection.discovery?.community?.workspaceId
+  return connection.workspaces.map((workspace): SaveDestination => {
+    const location = {
+      providerId: CLOUD_STORAGE_PROVIDER_ID,
+      profileId: server.id,
+      containerId: workspace.id
+    }
+    return {
+      key: saveDestinationKey(location),
+      location,
+      label: workspace.name,
+      kind: 'workspace',
+      place,
+      role: workspace.role,
+      public: workspace.id === gallery
+    }
+  })
+}
+
+/**
  * The workspaces of every signed-in server, as places Save to can put a document. Servers still
  * being checked are waited for, so a fresh start does not look signed out.
  */
 export async function cloudSaveDestinations(): Promise<SaveDestination[]> {
   await Promise.all(cloudServers.value.map((server) => checkedCloudConnection(server)))
-  return cloudServers.value.flatMap((server) => {
-    const connection = cloudConnection(server.id)
-    if (connection.state !== 'signed-in') return []
-    const place = { id: server.id, label: cloudServerHost(server.url) }
-    const gallery = connection.discovery?.community?.workspaceId
-    return connection.workspaces.map((workspace): SaveDestination => {
-      const location = {
-        providerId: CLOUD_STORAGE_PROVIDER_ID,
-        profileId: server.id,
-        containerId: workspace.id
-      }
-      return {
-        key: saveDestinationKey(location),
-        location,
-        label: workspace.name,
-        kind: 'workspace',
-        place,
-        role: workspace.role,
-        public: workspace.id === gallery
-      }
-    })
-  })
+  return cloudServers.value.flatMap((server) => cloudServerDestinations(server.id))
 }
 
 /** Signs in to a server this app knows but is signed out of; false when there is none. */

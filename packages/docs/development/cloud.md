@@ -82,6 +82,20 @@ revision has its own object key.
 - Restoring or duplicating a version gives the new revision the same images. Compaction releases an
   image no kept revision uses once a day has passed since a save last asked for it: its bytes return
   to the workspace's usage and the object sweep deletes its file.
+- Moving a document, `POST /api/documents/:documentId/move` with `{ workspaceId }`
+  (`src/server/documents/move.ts`), changes only its `workspace_id`: it keeps its ID, revisions,
+  versions, comments, grants, and share links, and the keys of its files, which are opaque. It
+  needs the `purge` permission on the document and `document:create` in the target, takes a
+  session (no token route), and is refused for the same workspace, a document in Trash, deleted
+  forever, or taken down, an upload not yet committed or abandoned, a published library, and a
+  document of the community gallery. The images its revisions and covers use follow it: the
+  target's own copy is used when it holds the checksum, the workspace's row and file move as they
+  are when only this document used the image, and the bytes are copied to a new file otherwise,
+  made before the transaction so a failed move leaves only an unreferenced file for the object
+  sweep. One transaction, holding the document's lock and the owners' storage-allowance locks,
+  moves the rows and adds each workspace's change in `workspaceStoredBytes` to its recorded usage,
+  refusing a move that takes the target's owner past their plan. Rooms are not restarted, so
+  unsaved edits survive; people only the old workspace held lose access as their tickets lapse.
 
 ### Version history
 

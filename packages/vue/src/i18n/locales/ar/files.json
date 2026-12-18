@@ -75,6 +75,7 @@
   "deleteDocumentConfirmation": "هل تريد حذف «{name}»؟",
   "deleteDocumentDescription": "يُحذف المستند لدى كل من يمكنه فتحه. لا يمكن التراجع عن ذلك.",
   "deleteDocumentFailed": "تعذّر حذف «{name}». حاول مرة أخرى.",
+  "moveDocument": "نقل إلى…",
   "saveAsPrompt": "حفظ باسم:",
   "browserFileAPINotSupported": "لا يدعم متصفحك واجهة API للملفات المحلية. سيتم تنزيل الملفات بدلًا من حفظها في مكانها."
 }

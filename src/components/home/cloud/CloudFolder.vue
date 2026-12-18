@@ -15,16 +15,19 @@ const {
   folder,
   view,
   canDelete = false,
+  canMove = false,
   isOpen
 } = defineProps<{
   folder: DocumentFolder<CloudDocumentRow>
   view: 'grid' | 'list'
   canDelete?: boolean
+  canMove?: boolean
   isOpen: (path: string) => boolean
 }>()
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
+  move: [document: CloudDocumentRow]
   toggle: [path: string, open: boolean]
 }>()
 
@@ -53,9 +56,11 @@ const t = useMessages('cloud/editor')
         :folder="subfolder"
         :view="view"
         :can-delete="canDelete"
+        :can-move="canMove"
         :is-open="isOpen"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
+        @move="emit('move', $event)"
         @toggle="(path, open) => emit('toggle', path, open)"
       />
       <CloudDocumentList
@@ -63,8 +68,10 @@ const t = useMessages('cloud/editor')
         :entries="folder.documents"
         :view="view"
         :can-delete="canDelete"
+        :can-move="canMove"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
+        @move="emit('move', $event)"
       />
     </div>
   </AppCollapsible>

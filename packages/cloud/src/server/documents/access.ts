@@ -119,6 +119,19 @@ export async function canDeleteDocument(
   return grantsAllow(grants, { document: ['delete'] })
 }
 
+/**
+ * Whether the user may take a live document out of its workspace, which only those who may delete
+ * it for good may: its owner and the workspace's administrators.
+ */
+export async function canMoveDocument(
+  database: AccessDatabase,
+  userId: string,
+  documentId: string
+): Promise<boolean> {
+  const grants = await documentAccessGrants(database, userId, documentId)
+  return grantsAllow(grants, { document: ['purge'] })
+}
+
 /** Whether the user may restore the document from Trash, or delete it there for good. */
 export async function trashedDocumentAllows(
   database: AccessDatabase,

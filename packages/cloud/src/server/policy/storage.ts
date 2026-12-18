@@ -7,6 +7,27 @@ import type { CloudPolicy } from './policy'
 import { workspacePolicyContext } from './workspace'
 
 /**
+ * The most the owner of a workspace may hold in all their workspaces, or null for no limit or an
+ * unknown workspace.
+ */
+export async function storageMaximumBytes(
+  database: Kysely<CloudDatabase>,
+  policy: CloudPolicy | undefined,
+  workspaceId: string,
+  deploymentMode: 'official' | 'self-hosted' = 'self-hosted'
+): Promise<number | null> {
+  if (!policy) return null
+  const context = await workspacePolicyContext(database, { workspaceId }, { deploymentMode })
+  if (!context) return null
+  const maximum = await policy.number(
+    CLOUD_FEATURE_KEYS.maximumStorageBytes,
+    Number.MAX_SAFE_INTEGER,
+    context
+  )
+  return maximum === Number.MAX_SAFE_INTEGER ? null : maximum
+}
+
+/**
  * Whether the owner of a workspace, or of a document's workspace, holds as much as their plan's
  * storage allows or more. Their workspaces are then read-only until they free space or their plan
  * grows: documents open and download, and can be deleted, but take no edits, uploads, or new

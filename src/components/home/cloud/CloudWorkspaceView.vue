@@ -31,7 +31,8 @@ const {
   state = 'ready',
   canCreate = false,
   canDelete = false,
-  folderScope = null
+  folderScope = null,
+  canMove = false
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -49,12 +50,15 @@ const {
    * open state is kept; none lists the files flat, as a search does.
    */
   folderScope?: string | null
+  /** The person may ask to move the designs listed here to another workspace. */
+  canMove?: boolean
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
+  move: [document: CloudDocumentRow]
   newDesign: []
   members: []
   refresh: []
@@ -207,9 +211,11 @@ const openFolders = useOpenFolders(
         :folder="folder"
         :view="view"
         :can-delete="canDelete"
+        :can-move="canMove"
         :is-open="openFolders.isOpen"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
+        @move="emit('move', $event)"
         @toggle="openFolders.setOpen"
       />
       <CloudDocumentList
@@ -217,8 +223,10 @@ const openFolders = useOpenFolders(
         :entries="tree.documents"
         :view="view"
         :can-delete="canDelete"
+        :can-move="canMove"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
+        @move="emit('move', $event)"
       />
     </div>
 
@@ -227,8 +235,10 @@ const openFolders = useOpenFolders(
       :entries="flat"
       :view="view"
       :can-delete="canDelete"
+      :can-move="canMove"
       @open="emit('open', $event)"
       @delete="emit('delete', $event)"
+      @move="emit('move', $event)"
     />
   </section>
 </template>

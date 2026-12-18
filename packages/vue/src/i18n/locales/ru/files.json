@@ -75,6 +75,7 @@
   "deleteDocumentConfirmation": "Удалить «{name}»?",
   "deleteDocumentDescription": "Документ будет удалён для всех, кто может его открыть. Это действие нельзя отменить.",
   "deleteDocumentFailed": "Не удалось удалить «{name}». Попробуйте ещё раз.",
+  "moveDocument": "Переместить в…",
   "saveAsPrompt": "Сохранить как:",
   "browserFileAPINotSupported": "Ваш браузер не поддерживает API локальных файлов. Вместо сохранения на месте файлы будут скачиваться."
 }

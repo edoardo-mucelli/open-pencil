@@ -6,6 +6,7 @@ import { searchFold } from '@open-pencil/std/strings'
 import { useDocumentWorkspace } from '@open-pencil/vue/document/workspace'
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { useCloudDocumentMove } from '@/app/cloud/documents/move'
 import { cloudSyncState } from '@/app/cloud/documents/status'
 import { refreshHomeCloud } from '@/app/cloud/home'
 import { findCloudServer } from '@/app/cloud/servers/store'
@@ -19,6 +20,7 @@ import {
   type StorageDocument,
   type StorageLocation
 } from '@/app/integrations/storage'
+import { toast } from '@/app/shell/ui'
 import { getLocalCanvasStore, type LocalCanvasMeta } from '@/app/storage/local-store'
 import { pendingSyncCount, syncUIState, uploadProgressByCanvas } from '@/app/storage/sync'
 import { createStoredDocument } from '@/app/storage/workspace/create'
@@ -27,6 +29,7 @@ import { openStorageDocumentInNewTab } from '@/app/tabs'
 import DocumentDeleteDialog from '@/components/home/document/DocumentDeleteDialog.vue'
 
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
+import MoveDocumentDialog from './MoveDocumentDialog.vue'
 import type { CloudDocumentRow } from './types'
 
 /** One workspace of the server Home shows, listed with this device's copies and their state. */
@@ -157,6 +160,20 @@ function requestDelete(row: CloudDocumentRow) {
   deleting.value = listed.value.find((candidate) => candidate.id === row.id) ?? null
 }
 
+const move = useCloudDocumentMove({
+  serverId: () => serverId,
+  workspace: () => location.value,
+  // The moved document is no longer in this workspace, so the list is asked again.
+  moved: ({ name, workspace: destination }) => {
+    toast.info(t.value.moved({ name, workspace: destination }))
+    refresh()
+  }
+})
+function requestMove(row: CloudDocumentRow) {
+  const document = listed.value.find((candidate) => candidate.id === row.id)
+  if (document) move.request(document)
+}
+
 function open(row: CloudDocumentRow) {
   const document = listed.value.find((candidate) => candidate.id === row.id)
   if (!document) return
@@ -182,8 +199,10 @@ function refresh() {
     :can-create="workspace.role !== 'viewer'"
     :can-delete="workspace.role !== 'viewer'"
     :folder-scope="query ? null : workspace.id"
+    :can-move="workspace.role !== 'viewer'"
     @open="open"
     @delete="requestDelete"
+    @move="requestMove"
     @members="openWorkspaceMembers(serverId, workspace.id)"
     @refresh="refresh"
     @new-design="createStoredDocument(location)"
@@ -193,5 +212,14 @@ function refresh() {
     v-model:document="deleting"
     :location="location"
     :description="deletingDescription"
+  />
+  <MoveDocumentDialog
+    v-model:destination="move.destination.value"
+    :open="move.open.value"
+    :name="move.target.value?.name ?? ''"
+    :destinations="move.destinations.value"
+    :state="move.state.value"
+    @update:open="move.setOpen"
+    @move="move.confirm"
   />
 </template>

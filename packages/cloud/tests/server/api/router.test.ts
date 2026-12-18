@@ -60,6 +60,9 @@ function services() {
       },
       update: async () => undefined,
       remove: async () => undefined,
+      move: async () => {
+        throw new Error('not used')
+      },
       create: async () => {
         throw new Error('not used')
       },

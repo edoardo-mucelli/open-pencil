@@ -75,6 +75,7 @@
   "deleteDocumentConfirmation": "„{name}“ löschen?",
   "deleteDocumentDescription": "Das Dokument wird für alle gelöscht, die es öffnen können. Das lässt sich nicht rückgängig machen.",
   "deleteDocumentFailed": "„{name}“ konnte nicht gelöscht werden. Versuche es erneut.",
+  "moveDocument": "Verschieben nach …",
   "saveAsPrompt": "Speichern unter:",
   "browserFileAPINotSupported": "Dein Browser unterstützt die lokale Datei-API nicht. Dateien werden heruntergeladen, statt direkt gespeichert zu werden."
 }

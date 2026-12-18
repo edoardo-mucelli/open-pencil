@@ -15,16 +15,20 @@ import type { CloudDocumentRow } from './types'
 const {
   entries,
   view,
-  canDelete = false
+  canDelete = false,
+  canMove = false
 } = defineProps<{
   entries: readonly FolderEntry<CloudDocumentRow>[]
   view: 'grid' | 'list'
   /** The person may delete the documents listed here. */
   canDelete?: boolean
+  /** The person may ask to move the documents listed here to another workspace. */
+  canMove?: boolean
 }>()
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
+  move: [document: CloudDocumentRow]
 }>()
 
 const t = useMessages('cloud/editor')
@@ -34,7 +38,8 @@ const menu = (document: CloudDocumentRow) =>
   canDelete
     ? {
         actions: files.value.documentActions({ name: document.name }),
-        delete: files.value.deleteDocument
+        delete: files.value.deleteDocument,
+        move: canMove ? files.value.moveDocument : undefined
       }
     : undefined
 const metadata = (document: CloudDocumentRow) =>
@@ -60,6 +65,7 @@ const metadata = (document: CloudDocumentRow) =>
       :menu="menu(document)"
       @open="emit('open', document)"
       @delete="emit('delete', document)"
+      @move="emit('move', document)"
     >
       <template #status>
         <Tip v-if="document.permission === 'view'" :label="t.homeViewOnlyTip">

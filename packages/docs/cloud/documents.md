@@ -1,7 +1,7 @@
 ---
 pageClass: guide
 title: Cloud Documents
-description: Save documents to OpenPencil Cloud, find them on Home, see when one needs you, browse its version history, and restore it from Trash.
+description: Save documents to OpenPencil Cloud, find them on Home, see when one needs you, browse its version history, move it to another workspace, and restore it from Trash.
 ---
 
 # Documents
@@ -81,6 +81,18 @@ A version's **⋯** menu edits its title and description, or deletes it.
 In the web app, the address bar shows the Cloud document you're looking at, and the version you have open in its history, so you can reload or pass the address on. Opening the address signs you in to the document's server if needed, then opens the document for anyone with access to it.
 
 A link to a server you've never used only names the server. Connect to it in **Settings → Cloud** first. To give people access, [share the document](./sharing).
+
+## Move a Document to Another Workspace
+
+1. On Home, open the workspace that holds the document.
+2. Click the document's **⋯** button, or right-click it, and choose **Move to…**.
+3. Pick the workspace to move it to, then click **Move**.
+
+The document leaves the workspace's list and shows in the new one. It keeps its address, version history, comments, and the people and links it's shared with, and its files count toward the new workspace's storage instead.
+
+The document's owner and the admins of the workspace it's in can move it, to any other workspace of the same server where you're an editor or admin. The list leaves out workspaces you can only view and the community gallery.
+
+A document can't be moved while it's published as a library, listed in the community gallery, or still uploading. It also can't move if the destination's owner has no storage left. The dialog says which, and nothing changes.
 
 ## Restore a Deleted Document
 

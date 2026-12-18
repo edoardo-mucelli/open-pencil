@@ -18,6 +18,10 @@ export class DocumentConflictError extends Error {
 export class DocumentInTrashError extends Error {
   override readonly name = 'DocumentInTrashError'
 }
+/** The document cannot move to that workspace now, for a reason the message gives. */
+export class DocumentNotMovableError extends Error {
+  override readonly name = 'DocumentNotMovableError'
+}
 /** An upload is not the file it declared, or no longer one that can land. */
 export class UploadInvalidError extends Error {
   override readonly name = 'UploadInvalidError'

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { groupBy } from 'es-toolkit'
-import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { tv } from 'tailwind-variants'
 import { computed } from 'vue'
 
@@ -15,6 +13,7 @@ import AppFormField from '@/components/ui/input/AppFormField.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
 import saveToTheme from '@/theme/save-to'
 
+import DestinationChoices from './DestinationChoices.vue'
 import type { SaveDestination, SaveToState } from './types'
 
 const saveTo = tv(saveToTheme)
@@ -43,20 +42,7 @@ const progress = computed(() =>
     ? Math.round((state.sentBytes / state.totalBytes) * 100)
     : 0
 )
-/** Destinations by the server they are on; the bucket is a group of its own. */
-const groups = computed(() =>
-  Object.values(groupBy(destinations, (entry) => entry.place?.id ?? '')).map((entries) => ({
-    id: entries[0]?.place?.id ?? '',
-    label: entries[0]?.place?.label ?? t.value.saveStorageGroup,
-    entries
-  }))
-)
 const chosen = computed(() => destinations.find((entry) => entry.key === destination.value))
-const roles = computed(() => ({
-  viewer: t.value.viewOnly,
-  editor: t.value.roleEditor,
-  admin: t.value.roleAdmin
-}))
 const errors = computed(() => ({
   quota: { heading: t.value.saveQuotaHeading, description: t.value.saveQuotaOwnerDescription },
   offline: { heading: t.value.saveOfflineHeading, description: t.value.saveOfflineDescription },
@@ -80,31 +66,11 @@ const errors = computed(() => ({
 
       <AppFormField :label="t.saveWhere" :label-for="false">
         <template #default="{ labelId }">
-          <RadioGroupRoot v-model="destination" :aria-labelledby="labelId" :class="ui.choices()">
-            <template v-for="group in groups" :key="group.id">
-              <span v-if="groups.length > 1" :class="ui.server()">{{ group.label }}</span>
-              <RadioGroupItem
-                v-for="entry in group.entries"
-                :key="entry.key"
-                :value="entry.key"
-                :disabled="entry.role === 'viewer'"
-                :class="ui.choice()"
-              >
-                <icon-lucide-globe v-if="entry.public" :class="ui.choiceIcon()" />
-                <icon-lucide-layers
-                  v-else-if="entry.kind === 'workspace'"
-                  :class="ui.choiceIcon()"
-                />
-                <icon-lucide-database v-else :class="ui.choiceIcon()" />
-                <span :class="ui.choiceLabel()">{{ entry.label }}</span>
-                <span v-if="entry.public" :class="ui.choiceRole()">{{ t.savePublicLabel }}</span>
-                <span v-else-if="entry.role" :class="ui.choiceRole()">
-                  {{ roles[entry.role] }}
-                </span>
-                <span :class="ui.choiceMark()" aria-hidden="true" />
-              </RadioGroupItem>
-            </template>
-          </RadioGroupRoot>
+          <DestinationChoices
+            v-model="destination"
+            :destinations="destinations"
+            :labelledby="labelId"
+          />
         </template>
       </AppFormField>
 

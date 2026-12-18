@@ -259,6 +259,10 @@ export const updateDocumentSchema = v.object({
 })
 export type UpdateDocumentInput = v.InferOutput<typeof updateDocumentSchema>
 
+/** The workspace a document moves to, which keeps its ID, history, comments, and shares. */
+export const moveDocumentSchema = v.object({ workspaceId: v.pipe(v.string(), v.uuid()) })
+export type MoveDocumentInput = v.InferOutput<typeof moveDocumentSchema>
+
 export const createUploadSchema = v.object({
   baseRevisionId: v.nullable(v.pipe(v.string(), v.uuid())),
   byteSize: v.pipe(

@@ -75,6 +75,7 @@
   "deleteDocumentConfirmation": "「{name}」を削除しますか？",
   "deleteDocumentDescription": "このドキュメントは開けるすべての人に対して削除されます。この操作は元に戻せません。",
   "deleteDocumentFailed": "「{name}」を削除できませんでした。もう一度お試しください。",
+  "moveDocument": "移動先を選択…",
   "saveAsPrompt": "名前を付けて保存：",
   "browserFileAPINotSupported": "このブラウザはローカルファイルAPIに対応していません。ファイルは同じ場所に保存されず、ダウンロードされます。"
 }

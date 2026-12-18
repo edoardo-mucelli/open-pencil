@@ -200,6 +200,8 @@ export {
   sharedDocumentSchema,
   type SharedDocument,
   trashSchema,
+  moveDocumentSchema,
+  type MoveDocumentInput,
   trashedDocumentSchema,
   type TrashedDocument,
   updateDocumentSchema,

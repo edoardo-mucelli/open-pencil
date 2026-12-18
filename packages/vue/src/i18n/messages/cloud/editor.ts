@@ -134,6 +134,21 @@ export const cloudMessageDefaults = {
   saveNote:
     'The saved copy opens in this tab and saves as you work. The file on this device stays as it is.',
 
+  // Move
+  moveHeading: params('Move “{name}”'),
+  moveDescription: 'It keeps its version history, comments, and shares.',
+  moveWhere: 'Workspace',
+  moveAction: 'Move',
+  moveNoWorkspaces: 'You’re not an editor or admin of another workspace on this server.',
+  moveFailedHeading: 'Couldn’t move the document',
+  moveNotMovable:
+    'It can’t be moved while it’s published as a library, listed in the community gallery, or still uploading. Unpublish it or wait, then try again.',
+  moveForbidden: 'Only the document’s owner or a workspace admin can move it.',
+  moveQuota:
+    'The destination workspace’s owner has no storage left. Free some space or choose another workspace.',
+  moveFailed: 'The server didn’t move the document. Try again in a moment.',
+  moved: params('Moved “{name}” to {workspace}.'),
+
   // Share
   shareHeading: params('Share “{name}”'),
   shareDescriptionInWorkspace: params('In {workspace} on OpenPencil Cloud'),
