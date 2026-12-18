@@ -14,6 +14,7 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/playwright:v1.63.0-noble@sha256
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 WORKDIR /src
+ENV NODE_OPTIONS=--max-old-space-size=4096
 # The context carries the HTML engine's WebAssembly module, built beforehand (above).
 COPY . .
 RUN bun install --frozen-lockfile
