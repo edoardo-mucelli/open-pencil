@@ -50,6 +50,9 @@ export function reconcileStorageDocuments(
     if (metadata.tombstoned || deletedRemotely(metadata)) continue
     if (metadata.syncStatus === 'synced' && merged.has(metadata.id)) continue
     merged.set(metadata.id, {
+      // What only the provider knows, such as its folder and library, stays; this device's copy
+      // says the rest.
+      ...remoteById.get(metadata.id),
       id: metadata.id,
       name: metadata.name,
       updatedAt: metadata.updatedAt,

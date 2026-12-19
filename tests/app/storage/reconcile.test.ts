@@ -48,6 +48,34 @@ describe('storage workspace reconciliation', () => {
     expect(result.remoteDocumentsToSeed.map((document) => document.id)).toEqual(['remote'])
   })
 
+  test('keeps what only the provider knows about a document with unsent or conflicted work', () => {
+    const library = { name: 'Brand kit' }
+    const listed = (id: string): StorageDocument => ({
+      ...remoteDocument(id),
+      kind: 'design',
+      folderId: 'archive',
+      library
+    })
+    const result = reconcileStorageDocuments(
+      [localMeta('pending', 'pending'), localMeta('conflict', 'conflict')],
+      [listed('pending'), listed('conflict')]
+    )
+
+    expect(result.documents.map((document) => document.name).sort()).toEqual([
+      'Local conflict',
+      'Local pending'
+    ])
+    for (const document of result.documents) {
+      expect(document).toMatchObject({ kind: 'design', folderId: 'archive', library })
+    }
+  })
+
+  test('shows unsent work the provider does not list at the top, with no folder', () => {
+    const [document] = reconcileStorageDocuments([localMeta('unsent', 'pending')], []).documents
+    expect(document).toMatchObject({ id: 'unsent', name: 'Local unsent' })
+    expect(document?.folderId).toBeUndefined()
+  })
+
   test('shows a document restored on the server since this device deleted it', () => {
     const restored = { ...remoteDocument('deleted'), updatedAt: '2026-01-03T00:00:00.000Z' }
     const result = reconcileStorageDocuments([localMeta('deleted', 'synced', true)], [restored])
