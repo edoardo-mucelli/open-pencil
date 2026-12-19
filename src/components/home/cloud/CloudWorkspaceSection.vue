@@ -2,6 +2,7 @@
 import { computedAsync, useLocalStorage, useOnline } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import { CLOUD_MOVE_DOCUMENTS_MAX } from '@open-pencil/cloud/contract'
 import { useDocumentWorkspace } from '@open-pencil/vue/document/workspace'
 import { useMessages } from '@open-pencil/vue/i18n'
 
@@ -16,7 +17,6 @@ import { cloudAPIClient, cloudConnection } from '@/app/cloud/sessions/connection
 import { CLOUD_STORAGE_PROVIDER_ID } from '@/app/cloud/sessions/token'
 import { openWorkspaceMembers } from '@/app/cloud/workspaces/manage'
 import { folderSubtreeIDs, type FolderNode } from '@/app/home/folders'
-import { MAX_SELECTED_DOCUMENTS } from '@/app/home/selection'
 import { useDateFormat } from '@/app/i18n/date'
 import {
   sameStorageLocation,
@@ -32,11 +32,11 @@ import { createStorageWorkspaceSource } from '@/app/storage/workspace/source'
 import { openStorageDocumentInNewTab } from '@/app/tabs'
 import DocumentDeleteDialog from '@/components/home/document/DocumentDeleteDialog.vue'
 
+import CloudMoveDialog from './CloudMoveDialog.vue'
 import CloudNameDialog from './CloudNameDialog.vue'
 import CloudTrashDocumentsDialog from './CloudTrashDocumentsDialog.vue'
 import CloudTrashFolderDialog from './CloudTrashFolderDialog.vue'
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
-import CloudMoveDialog from './CloudMoveDialog.vue'
 import type { CloudDocumentRow } from './types'
 
 /** One workspace of the server Home shows, listed with this device's copies and their state. */
@@ -114,7 +114,8 @@ watch(
   { immediate: true }
 )
 
-// The server's folders, read beside the documents and again whenever those are.
+// The server's folders, read beside the documents and again whenever those are, which is the only
+// place that asks: a refresh reads the documents, and a read that finishes brings the folders.
 const folders = useCloudFolders({ serverId: () => serverId, workspaceId: () => workspace.id })
 watch(files.documents, () => void folders.refresh())
 
@@ -290,11 +291,13 @@ function open(row: CloudDocumentRow) {
   void openStorageDocumentInNewTab(document, location.value).catch(() => undefined)
 }
 
-/** The workspace's files, and the server's workspaces, which may have changed elsewhere too. */
+/**
+ * The workspace's files, and the server's workspaces, which may have changed elsewhere too. The
+ * folders are read when the files come back, so they are not asked for here as well.
+ */
 function refresh() {
   void refreshHomeCloud({ fresh: true })
   void files.refresh()
-  void folders.refresh()
 }
 </script>
 
@@ -324,7 +327,7 @@ function refresh() {
     @move-folder="requestMoveFolder"
     @move-selection="move.requestDocuments(selected)"
     @trash-selection="trashMany.request(selected)"
-    @selection-limit="toast.info(t.homeSelectionLimit(MAX_SELECTED_DOCUMENTS))"
+    @selection-limit="toast.info(t.homeSelectionLimit(CLOUD_MOVE_DOCUMENTS_MAX))"
     @new-folder="(parent) => organize.requestName({ kind: 'new-folder', parent })"
     @trash-folder="
       (folder) => organize.requestTrash({ id: folder.id, name: folder.name, count: folder.count })
