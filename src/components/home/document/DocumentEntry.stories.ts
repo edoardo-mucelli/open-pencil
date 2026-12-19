@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, within } from 'storybook/test'
 import { ref, type Directive } from 'vue'
 
 import DocumentEntry from './DocumentEntry.vue'
@@ -18,6 +19,8 @@ const meta = {
   metadata: string
   view: 'grid' | 'list'
   disabled?: boolean
+  selectable?: boolean
+  selected?: boolean
   previewURL?: string
   menu?: { actions: string; delete: string; rename?: string; move?: string }
 }>
@@ -38,6 +41,34 @@ export const WithMove: Story = { args: { menu: { ...menu, move: 'Move to…' } }
 /** A Cloud document's menu also offers renaming it, which keeps it in its folder. */
 export const WithRename: Story = {
   args: { menu: { ...menu, rename: 'Rename…', move: 'Move to…' } }
+}
+
+/**
+ * A selected card shows it, and says so to a screen reader in the name of its button, which reads
+ * "Selected, Design system", the same in a grid and in a list.
+ */
+async function expectSelected({ canvasElement }: { canvasElement: HTMLElement }) {
+  const canvas = within(canvasElement)
+  await expect(canvas.getByRole('button', { name: /^Selected,\s*Design system/ })).toBeVisible()
+  await expect(canvasElement.querySelector('[data-slot="document-entry"]')).toHaveAttribute(
+    'data-selected',
+    'true'
+  )
+}
+export const Selected: Story = { args: { selectable: true, selected: true }, play: expectSelected }
+export const SelectedList: Story = {
+  args: { selectable: true, selected: true, view: 'list' },
+  play: expectSelected
+}
+
+/** A card that is not selected reads as its name alone. */
+export const SelectableNotSelected: Story = {
+  args: { selectable: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', { name: /^Design system/ })).toBeVisible()
+    await expect(canvas.queryByText(/^Selected,/)).toBeNull()
+  }
 }
 
 /** A 16×9 indigo PNG, so a story shows a preview without a server. */

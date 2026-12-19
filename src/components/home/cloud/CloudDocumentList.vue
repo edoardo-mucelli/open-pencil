@@ -23,7 +23,7 @@ const {
   view: 'grid' | 'list'
   /** The person may delete the documents listed here. */
   canDelete?: boolean
-  /** The person may ask to move the documents listed here to another workspace. */
+  /** The person may ask to move the documents listed here to another workspace or folder. */
   canMove?: boolean
   /** The person may rename the documents listed here, which keeps them in their folder. */
   canRename?: boolean

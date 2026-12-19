@@ -113,7 +113,7 @@
   "moveLoadingFolders": "جارٍ تحميل المجلدات…",
   "moveFoldersFailed": "تعذّر تحميل المجلدات",
   "moveNoMatches": "لا توجد مساحة عمل أو مجلد مطابق.",
-  "moveNoWorkspaces": "لست محررًا أو مسؤولًا في أي مساحة عمل أخرى على هذا الخادم.",
+  "moveNoWorkspaces": "لست محررًا أو مسؤولًا في أي مساحة عمل على هذا الخادم.",
   "moveFailedHeading": "تعذّر نقل المستند",
   "moveNotMovable": "لا يمكن نقله وهو منشور كمكتبة أو مدرج في معرض المجتمع أو قيد الرفع. ألغِ نشره أو انتظر ثم حاول مرة أخرى.",
   "moveForbidden": "لا يمكن نقل المستند إلا لمالكه أو لمسؤول مساحة العمل.",
@@ -137,6 +137,7 @@
   "moveBlocked": "غير متاح",
   "moveFolderFailedHeading": "تعذّر نقل المجلد",
   "batchPartialDescription": "تم نقل الباقي. أغلق هذه النافذة لرؤيتها في أماكنها الجديدة، أو أعد المحاولة للملفات المدرجة.",
+  "batchFailuresLabel": "الملفات التي فشلت",
   "movedMany": {
     "zero": "لم يُنقل أي ملف.",
     "one": "تم نقل ملف واحد.",
@@ -159,7 +160,7 @@
   },
   "homeSelectionBar": "الملفات المحددة",
   "homeSelectionClear": "إلغاء التحديد",
-  "homeSelected": "محدد",
+  "homeSelectionTrash": "نقل إلى سلة المهملات…",
   "homeSelectionLimit": {
     "zero": "يمكنك تحديد {count} ملف في كل مرة.",
     "one": "يمكنك تحديد ملف واحد فقط في كل مرة.",

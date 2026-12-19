@@ -37,8 +37,10 @@ type Story = StoryObj<typeof meta>
 /** It says how many files are selected and offers what can be done with them. */
 export const Standard: Story = {
   play: async ({ canvasElement, args }) => {
-    const bar = within(within(canvasElement).getByRole('toolbar', { name: 'Selected files' }))
+    const canvas = within(canvasElement)
+    const bar = within(canvas.getByRole('group', { name: 'Selected files' }))
     await expect(bar.getByText('3 selected')).toBeVisible()
+    await expect(canvas.getByRole('status')).toHaveTextContent('3 selected')
     await userEvent.click(bar.getByRole('button', { name: 'Move to…' }))
     await expect(args.onMove).toHaveBeenCalledOnce()
     await userEvent.click(bar.getByRole('button', { name: 'Move to Trash…' }))
@@ -49,6 +51,19 @@ export const Standard: Story = {
 }
 
 export const OneFile: Story = { args: { count: 1 } }
+
+/**
+ * With nothing selected there is no bar, but the live region that announces the count is on the
+ * page already and empty, so it speaks when the first file is selected.
+ */
+export const NothingSelected: Story = {
+  args: { count: 0 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.queryByRole('group', { name: 'Selected files' })).not.toBeInTheDocument()
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+  }
+}
 
 /** Only the actions the person may take are offered: a document's menu has the same gate. */
 export const TrashOnly: Story = {

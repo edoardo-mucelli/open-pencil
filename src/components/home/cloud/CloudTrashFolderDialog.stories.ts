@@ -15,7 +15,7 @@ type Args = {
 const meta = {
   title: 'App/Home/Cloud Trash Folder Dialog',
   tags: ['autodocs'],
-  args: { name: 'Archivio', count: 4, state: { kind: 'ready' }, onConfirm: fn() },
+  args: { name: 'Archive', count: 4, state: { kind: 'ready' }, onConfirm: fn() },
   render: (args) => ({
     components: { CloudTrashFolderDialog },
     setup: () => ({ args }),

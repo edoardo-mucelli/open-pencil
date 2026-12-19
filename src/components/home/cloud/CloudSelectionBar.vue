@@ -6,7 +6,9 @@ import AppButton from '@/components/ui/button/AppButton.vue'
 /**
  * What can be done with the files selected on a workspace's cards, shown in the workspace's header
  * while at least one is: how many are selected, then move them, move them to Trash, or deselect.
- * Each action is offered only where the person may take it.
+ * Each action is offered only where the person may take it. The count is announced from a live
+ * region that stays on the page while nothing is selected, since a region added together with its
+ * words is not reliably announced.
  */
 const {
   count,
@@ -23,13 +25,19 @@ const t = useMessages('cloud/editor')
 </script>
 
 <template>
+  <span role="status" class="sr-only" data-test-id="home-selection-status">{{
+    count > 0 ? t.homeSelectedCount(count) : ''
+  }}</span>
   <div
-    role="toolbar"
+    v-if="count > 0"
+    role="group"
     data-selection-bar
     :aria-label="t.homeSelectionBar"
     class="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-panel py-1.5 ps-3 pe-2 shadow-sm"
   >
-    <span class="me-auto text-xs font-medium" role="status">{{ t.homeSelectedCount(count) }}</span>
+    <span class="me-auto text-xs font-medium" aria-hidden="true">{{
+      t.homeSelectedCount(count)
+    }}</span>
     <AppButton
       v-if="canMove"
       size="sm"
@@ -48,7 +56,7 @@ const t = useMessages('cloud/editor')
       @click="emit('trash')"
     >
       <template #leading><icon-lucide-trash-2 class="size-3.5" /></template>
-      {{ t.homeFolderTrash }}
+      {{ t.homeSelectionTrash }}
     </AppButton>
     <AppButton size="sm" variant="ghost" data-test-id="home-selection-clear" @click="emit('clear')">
       <template #leading><icon-lucide-x class="size-3.5" /></template>

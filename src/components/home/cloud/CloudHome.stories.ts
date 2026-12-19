@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, within } from 'storybook/test'
-import { ref } from 'vue'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { computed, ref } from 'vue'
 import IconFolderOpen from '~icons/lucide/folder-open'
 import IconPlus from '~icons/lucide/plus'
 import IconSearch from '~icons/lucide/search'
 import IconUsers from '~icons/lucide/users'
 
-import type { FolderRow } from '@/app/home/folders'
+import { searchFold } from '@open-pencil/std/strings'
+
+import type { FolderNode, FolderRow } from '@/app/home/folders'
 import HomeLayout from '@/components/home/HomeLayout.vue'
 import HomeSearchActions from '@/components/home/search/HomeSearchActions.vue'
 import HomeLocationMenu from '@/components/home/sidebar/HomeLocationMenu.vue'
@@ -35,6 +37,8 @@ type Args = {
   folderScope?: string | null
   /** The person may rename documents and manage folders. */
   canOrganize?: boolean
+  /** The person may delete and move documents, which is also what lets them select several. */
+  canDelete?: boolean
   /** The workspace's folders on the server, those with no document yet too. */
   folders?: FolderRow[]
   /** Home's search, folded as Home passes it on. */
@@ -44,6 +48,7 @@ type Args = {
   state: 'loading' | 'ready' | 'offline' | 'error'
   usage: { usedBytes: number; totalBytes: number | null } | null
   onOpen: (document: CloudDocumentRow) => void
+  onTrashFolder: (folder: FolderNode<CloudDocumentRow>) => void
   realActions?: boolean
 }
 
@@ -74,7 +79,8 @@ const meta = {
     documents: synced,
     state: 'ready',
     usage: { usedBytes: 2.1 * 1024 ** 3, totalBytes: 10 * 1024 ** 3 },
-    onOpen: fn()
+    onOpen: fn(),
+    onTrashFolder: fn()
   },
   render: (args) => ({
     components: {
@@ -90,12 +96,17 @@ const meta = {
       IconSearch,
       IconUsers
     },
-    setup: () => ({
-      args,
-      workspaces,
-      query: ref(args.query ?? ''),
-      view: ref<'grid' | 'list'>(args.view ?? 'grid')
-    }),
+    setup: () => {
+      const query = ref(args.query ?? '')
+      return {
+        args,
+        workspaces,
+        query,
+        // The view takes the search as Home passes it on, folded.
+        folded: computed(() => searchFold(query.value)),
+        view: ref<'grid' | 'list'>(args.view ?? 'grid')
+      }
+    },
     template: `
       <div :class="['flex h-dvh max-h-190 flex-col', args.realActions && '-m-8 max-h-none']">
         <HomeLayout>
@@ -140,9 +151,12 @@ const meta = {
             :usage="args.usage"
             :folder-scope="args.folderScope"
             :can-organize="args.canOrganize"
+            :can-delete="args.canDelete"
+            :can-move="args.canDelete"
             :folders="args.folders"
-            :query="args.query"
+            :query="folded"
             @open="args.onOpen"
+            @trash-folder="args.onTrashFolder"
           />
         </HomeLayout>
       </div>`
@@ -208,18 +222,116 @@ export const FolderSearch: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByText('Interviste')).toBeVisible()
+    await expect(canvas.getByText('Interviews')).toBeVisible()
     await expect(canvas.queryByText('Roadmap')).toBeNull()
     await expect(canvas.queryByText('Loose document')).toBeNull()
     await expect(canvas.getAllByText('1 match')).toHaveLength(4)
-    await expect(canvas.getByText('Prodotto')).toBeVisible()
+    await expect(canvas.getByText('Product')).toBeVisible()
     await expect(canvas.getAllByText('No matches').length).toBeGreaterThan(0)
+  }
+}
+
+/** The search box drives the view: typing narrows the folders to what matches. */
+export const TypingASearch: Story = {
+  args: {
+    documents: folderDocuments,
+    folders: previewFolders,
+    subtitle: '8 files',
+    folderScope: 'design'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Loose document')).toBeVisible()
+    await expect(canvas.queryByText('Interviews')).toBeNull()
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search files' }), 'interv')
+    await expect(await canvas.findByText('Interviews')).toBeVisible()
+    await expect(canvas.queryByText('Loose document')).toBeNull()
+  }
+}
+
+/**
+ * Trashing a folder while a search narrows it asks about the folder, not about its matches: the
+ * folder is handed over with every document it holds, six here, though the search shows one.
+ */
+export const TrashFolderWhileSearching: Story = {
+  args: { ...FolderSearch.args },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getAllByText('1 match')).toHaveLength(4)
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions for folder Mobile app' }))
+    await userEvent.click(
+      await within(document.body).findByRole('menuitem', { name: 'Move to Trash…' })
+    )
+    await expect(args.onTrashFolder).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'f-app', name: 'Mobile app', count: 6 })
+    )
+  }
+}
+
+/**
+ * A Ctrl click selects a card instead of opening it: the selected cards say so, and the bar over
+ * the files counts them and offers what can be done with them. Deselect takes them all off.
+ */
+export const SelectDocuments: Story = {
+  args: { canDelete: true },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    await user.keyboard('{Control>}')
+    await user.click(canvas.getByRole('button', { name: /^Homepage redesign/ }))
+    await user.click(canvas.getByRole('button', { name: /^Mobile onboarding/ }))
+    await user.keyboard('{/Control}')
+    await expect(args.onOpen).not.toHaveBeenCalled()
+    const bar = within(canvas.getByRole('group', { name: 'Selected files' }))
+    await expect(bar.getByText('2 selected')).toBeVisible()
+    await expect(canvas.getByRole('status')).toHaveTextContent('2 selected')
+    await expect(
+      canvas.getByRole('button', { name: /^Selected,\s*Homepage redesign/ })
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole('button', { name: /^Selected,\s*Mobile onboarding/ })
+    ).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /^Pricing page/ })).toBeVisible()
+    await user.click(bar.getByRole('button', { name: 'Deselect' }))
+    await expect(canvas.queryByRole('group', { name: 'Selected files' })).not.toBeInTheDocument()
+  }
+}
+
+/**
+ * Closing a folder takes its documents off the selection, so the bar never counts hidden cards.
+ * Which folders are open is kept on the device, so the story brings each to the state it needs.
+ */
+export const CollapsingAFolderDeselects: Story = {
+  args: {
+    canDelete: true,
+    documents: folderDocuments,
+    folders: previewFolders,
+    subtitle: '8 files',
+    folderScope: 'selection'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    const setOpen = async (button: HTMLElement, open: boolean) => {
+      if ((button.getAttribute('aria-expanded') === 'true') !== open) await user.click(button)
+    }
+    const app = canvas.getByRole('button', { name: /^Mobile app/ })
+    await setOpen(app, true)
+    await setOpen(await canvas.findByRole('button', { name: /^Onboarding/ }), true)
+    await user.keyboard('{Control>}')
+    await user.click(await canvas.findByRole('button', { name: /^Step 1 of 4/ }))
+    await user.click(canvas.getByRole('button', { name: /^Step 2 of 4/ }))
+    await user.click(canvas.getByRole('button', { name: /^Loose document/ }))
+    await user.keyboard('{/Control}')
+    await expect(canvas.getByRole('status')).toHaveTextContent('3 selected')
+    await setOpen(app, false)
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('1 selected'))
   }
 }
 
 /** The same search in the list view, where each folder's matches sit in a list of their own. */
 export const FolderSearchList: Story = {
-  args: { ...FolderSearch.args, query: 'di 4', view: 'list' }
+  args: { ...FolderSearch.args, query: 'of 4', view: 'list' }
 }
 
 export const Offline: Story = {

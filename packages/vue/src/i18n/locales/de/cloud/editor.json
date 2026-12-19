@@ -98,7 +98,7 @@
   "moveLoadingFolders": "Ordner werden geladen …",
   "moveFoldersFailed": "Die Ordner konnten nicht geladen werden",
   "moveNoMatches": "Kein Workspace und kein Ordner passt.",
-  "moveNoWorkspaces": "Du bist in keinem anderen Arbeitsbereich auf diesem Server Editor oder Admin.",
+  "moveNoWorkspaces": "Du bist in keinem Arbeitsbereich auf diesem Server Editor oder Admin.",
   "moveFailedHeading": "Das Dokument konnte nicht verschoben werden",
   "moveNotMovable": "Es lässt sich nicht verschieben, solange es als Bibliothek veröffentlicht, in der Community-Galerie gelistet oder noch im Upload ist. Hebe die Veröffentlichung auf oder warte, dann versuche es erneut.",
   "moveForbidden": "Nur der Eigentümer des Dokuments oder ein Admin des Arbeitsbereichs kann es verschieben.",
@@ -118,6 +118,7 @@
   "moveBlocked": "Nicht verfügbar",
   "moveFolderFailedHeading": "Der Ordner konnte nicht verschoben werden",
   "batchPartialDescription": "Die anderen wurden verschoben. Schließe dies, um sie am neuen Ort zu sehen, oder versuche es für die aufgeführten erneut.",
+  "batchFailuresLabel": "Fehlgeschlagene Dateien",
   "movedMany": {
     "one": "{count} Datei verschoben.",
     "many": "{count} Dateien verschoben."
@@ -132,7 +133,7 @@
   },
   "homeSelectionBar": "Ausgewählte Dateien",
   "homeSelectionClear": "Auswahl aufheben",
-  "homeSelected": "Ausgewählt",
+  "homeSelectionTrash": "In den Papierkorb verschieben …",
   "homeSelectionLimit": {
     "one": "Du kannst höchstens {count} Datei auf einmal auswählen.",
     "many": "Du kannst höchstens {count} Dateien auf einmal auswählen."

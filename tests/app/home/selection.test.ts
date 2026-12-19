@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
+import { CLOUD_MOVE_DOCUMENTS_MAX } from '@open-pencil/cloud/contract'
+
 import { buildFolderTree } from '@/app/home/folders'
 import {
-  MAX_SELECTED_DOCUMENTS,
   pickCard,
   pruneSelected,
   selectRange,
@@ -18,9 +19,9 @@ describe('toggling a card', () => {
   })
 
   test('turns a card away once the most is selected, but lets one off', () => {
-    const full = Array.from({ length: MAX_SELECTED_DOCUMENTS }, (_, index) => `d${index}`)
+    const full = Array.from({ length: CLOUD_MOVE_DOCUMENTS_MAX }, (_, index) => `d${index}`)
     expect(toggleSelected(full, 'extra')).toEqual({ selected: full, limited: true })
-    expect(toggleSelected(full, 'd3').selected).toHaveLength(MAX_SELECTED_DOCUMENTS - 1)
+    expect(toggleSelected(full, 'd3').selected).toHaveLength(CLOUD_MOVE_DOCUMENTS_MAX - 1)
     expect(toggleSelected(full, 'd3').limited).toBe(false)
   })
 
@@ -56,7 +57,7 @@ describe('selecting a range', () => {
     const long = Array.from({ length: 150 }, (_, index) => `d${index}`)
     const range = selectRange([], long, 'd10', 'd149')
     expect(range.limited).toBe(true)
-    expect(range.selected).toHaveLength(MAX_SELECTED_DOCUMENTS)
+    expect(range.selected).toHaveLength(CLOUD_MOVE_DOCUMENTS_MAX)
     expect(range.selected[0]).toBe('d10')
     expect(range.selected.at(-1)).toBe('d109')
   })

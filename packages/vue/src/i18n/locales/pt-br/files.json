@@ -78,5 +78,6 @@
   "moveDocument": "Mover para…",
   "renameDocument": "Renomear…",
   "saveAsPrompt": "Salvar como:",
-  "browserFileAPINotSupported": "Seu navegador não é compatível com a API de arquivos locais. Os arquivos serão baixados em vez de salvos no próprio local."
+  "browserFileAPINotSupported": "Seu navegador não é compatível com a API de arquivos locais. Os arquivos serão baixados em vez de salvos no próprio local.",
+  "documentSelected": "Selecionado"
 }

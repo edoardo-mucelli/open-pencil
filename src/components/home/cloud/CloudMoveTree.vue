@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { uniq } from 'es-toolkit/array'
 import { TreeItem, TreeRoot } from 'reka-ui'
-import { tv } from 'tailwind-variants'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
@@ -28,11 +27,9 @@ import type { SaveDestination } from '@/components/save-to/types'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import AppPlaceholder from '@/components/ui/feedback/AppPlaceholder.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
-import moveTreeTheme from '@/theme/home/move-tree'
 
-import MoveDocumentTreeRow from './MoveDocumentTreeRow.vue'
-
-const moveTree = tv(moveTreeTheme)
+import CloudMoveTreeRow from './CloudMoveTreeRow.vue'
+import { cloudMoveTree } from './ui'
 
 /**
  * Where a Cloud document may go, as a folder manager shows it: a search, then the server's
@@ -71,7 +68,7 @@ const emit = defineEmits<{ load: [key: string] }>()
 
 const t = useMessages('cloud/editor')
 const { locale } = useLocale()
-const ui = moveTree()
+const ui = cloudMoveTree()
 
 const query = ref('')
 const expanded = ref<string[]>(expandedFor(current))
@@ -135,8 +132,10 @@ watch(searching, (now) => {
   if (now) for (const destination of destinations) emit('load', destination.key)
   draft.value = null
 })
-watch(draft, () => {
+// A new row has no refusal yet, and while one is open Escape leaves it rather than the dialog.
+watch(draft, (place) => {
   draftFailure.value = null
+  creating.value = place !== null
 })
 watch(
   () => (searching.value ? expandableIDs(shown.value) : []),
@@ -144,9 +143,6 @@ watch(
     if (ids.length) expanded.value = uniq([...expanded.value, ...ids])
   }
 )
-watch(draft, (place) => {
-  creating.value = place !== null
-})
 onBeforeUnmount(() => {
   creating.value = false
 })
@@ -231,7 +227,7 @@ async function create(name: string) {
           @select="(event: CustomEvent) => choose(event, row.value)"
           @toggle="keepClickFromToggling"
         >
-          <MoveDocumentTreeRow
+          <CloudMoveTreeRow
             :node="row.value"
             :level="row.level"
             :expanded="isExpanded"

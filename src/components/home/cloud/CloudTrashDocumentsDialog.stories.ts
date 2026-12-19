@@ -55,7 +55,7 @@ export const PartialFailure: Story = {
     state: {
       kind: 'partial',
       failed: [
-        { id: '1', name: 'Prodotto / Roadmap', failure: 'failed' },
+        { id: '1', name: 'Product / Roadmap', failure: 'failed' },
         { id: '2', name: 'Onboarding flow', failure: 'failed' }
       ]
     }
@@ -64,5 +64,9 @@ export const PartialFailure: Story = {
     const dialog = within(within(document.body).getByRole('dialog'))
     await expect(await dialog.findByText('2 files couldn’t be moved to Trash')).toBeVisible()
     await expect(dialog.getAllByRole('listitem')).toHaveLength(2)
+    // A long list scrolls, so the keyboard reaches it, and it is named.
+    const failures = dialog.getByRole('list', { name: 'Files that failed' })
+    failures.focus()
+    await expect(failures).toHaveFocus()
   }
 }

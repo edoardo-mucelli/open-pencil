@@ -96,13 +96,26 @@ The tree also lists the workspace the document is in, with the folder it sits in
 
 Folders belong to their workspace and are kept on the server, so everyone in the workspace sees the same ones, nested to any depth. A folder's name is just its name, a slash included, and two folders side by side can't share a name, whatever the case of its letters. Editors and admins make, rename, and move folders; viewers see them.
 
-To rename a document, choose **Rename…** in its menu. Only its own name changes; it stays in its folder, and the editor's title shows the folders muted before it. A folder's **⋯** button or right-click offers **Rename…**, **New subfolder…**, and **Move to Trash…**, which asks first and says how many documents go to Trash, where they can be restored. Trash takes the whole folder or nothing: if it holds a document you aren't allowed to delete, nothing moves.
+To rename a document, choose **Rename…** in its menu. Only its own name changes; it stays in its folder, and the editor's title shows the folders muted before it. A folder's **⋯** button or right-click offers **Rename…**, **New subfolder…**, **Move to…**, and **Move to Trash…**. **Move to…** opens the same tree to pick another folder or workspace for the folder, and **Move to Trash…** asks first and says how many documents go to Trash, where they can be restored. It counts every document in the folder, not only those a search is showing. Trash takes the whole folder or nothing: if it holds a document you aren't allowed to delete, nothing moves.
 
 Restoring a document whose folder went to Trash brings that folder back too, with the folders above it. If a folder with the same name has taken its place meanwhile, the document goes into that one.
 
 A folder can also move to another workspace, with its subfolders and every document in it, in one step. That takes the same rights as moving each of those documents, so it doesn't happen if any of them can't move; documents already in Trash stay behind and are restored at the top of the old workspace. Anyone who has one of the moved documents open is reconnected to it.
 
 A document can't be moved while it's published as a library, listed in the community gallery, or still uploading. It also can't move if the destination's owner has no storage left. The dialog says which, and nothing changes.
+
+## Move or Delete Several Documents at Once
+
+Where you can delete a workspace's documents, a card can be selected instead of opened:
+
+- Hold <Keys mac="⌘" other="Ctrl" /> and click a card to select it, or to take it off the selection.
+- Hold <Keys mac="⇧" other="Shift" /> and click a card to select every card from the last one you picked to it, in the order they're shown, folders you've closed left out.
+
+A bar above the files says how many are selected, up to 100 at a time, and offers **Move to…**, **Move to Trash…**, and **Deselect**. A selected card's **⋯** menu offers the same two actions for the whole selection. Screen readers read a selected card as "Selected" before its name, and announce the count as it changes.
+
+Escape, or a click outside the cards, clears the selection. Closing a folder takes the documents inside it off the selection, so an action never reaches a card you can't see, and so does a document leaving the list.
+
+**Move to…** asks for the destination once, and the documents move together or not at all, as one does. **Move to Trash…** asks first and sends them one after another, saying how far it has got. If some can't go, the dialog lists them with why, the others stay in Trash, and **Move to Trash** tries the listed ones again.
 
 ## Restore a Deleted Document
 

@@ -58,7 +58,7 @@ const {
    * is kept; none lists the files flat.
    */
   folderScope?: string | null
-  /** The person may ask to move the designs listed here to another workspace. */
+  /** The person may ask to move the designs and folders listed here to another workspace or folder. */
   canMove?: boolean
   /** The person may rename documents and make, rename, and delete folders in the workspace. */
   canOrganize?: boolean
@@ -118,6 +118,18 @@ const tree = computed(() =>
 )
 // The tree as drawn: during a search, every folder with only the documents that match.
 const shown = computed(() => (tree.value ? searchFolderTree(tree.value, query) : null))
+// A folder's events carry it as the workspace holds it, never as a search shows it, so the count a
+// dialog quotes ("moves its 5 documents") is the folder's whole, not its matches.
+const wholeFolders = computed(() => {
+  const found = new Map<string, FolderNode<CloudDocumentRow>>()
+  const visit = (folder: FolderNode<CloudDocumentRow>) => {
+    found.set(folder.id, folder)
+    folder.folders.forEach(visit)
+  }
+  tree.value?.folders.forEach(visit)
+  return found
+})
+const whole = (folder: FolderNode<CloudDocumentRow>) => wholeFolders.value.get(folder.id) ?? folder
 const search = computed(() =>
   query && shown.value ? { query, open: searchOpenFolderIDs(shown.value) } : null
 )
@@ -137,21 +149,17 @@ const openFolders = useOpenFolders(
   },
   () => search.value
 )
-// Documents are selected where the person may delete them; the range a Shift click takes follows
-// the cards as drawn, folders that are closed left out, and a search keeps only its matches.
+// Documents are selected where the person may delete them. The range a Shift click takes follows
+// the cards as drawn, folders that are closed left out, and a search keeps only its matches. What
+// is not drawn is not selected either: closing a folder takes its documents off the selection, so
+// an action never reaches a card the person cannot see.
+const drawn = () =>
+  shown.value
+    ? visibleDocumentIDs(shown.value, (document) => document.id, openFolders.isOpen)
+    : flat.value.map((entry) => entry.item.id)
 const selecting = useDocumentSelection(selection, {
-  order: () =>
-    shown.value
-      ? visibleDocumentIDs(shown.value, (document) => document.id, openFolders.isOpen)
-      : flat.value.map((entry) => entry.item.id),
-  listed: () =>
-    shown.value
-      ? visibleDocumentIDs(
-          shown.value,
-          (document) => document.id,
-          () => true
-        )
-      : documents.map((document) => document.id),
+  order: drawn,
+  listed: drawn,
   limited: () => emit('selectionLimit')
 })
 provide(documentSelectionKey, { selected: selecting.selected, select: selecting.select })
@@ -230,7 +238,7 @@ watch(
     </header>
 
     <CloudSelectionBar
-      v-if="canDelete && selection.length > 0"
+      v-if="canDelete"
       :count="selection.length"
       :can-move="canMove"
       :can-trash="canDelete"
@@ -275,6 +283,7 @@ watch(
     <div
       v-if="state === 'loading'"
       class="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]"
+      role="status"
       :aria-label="t.homeLoadingFiles"
     >
       <div v-for="index in 4" :key="index" class="min-w-0 animate-pulse motion-reduce:animate-none">
@@ -331,10 +340,10 @@ watch(
         @move="emit('move', $event)"
         @rename="emit('rename', $event)"
         @toggle="openFolders.setOpen"
-        @rename-folder="emit('renameFolder', $event)"
-        @move-folder="emit('moveFolder', $event)"
+        @rename-folder="emit('renameFolder', whole($event))"
+        @move-folder="emit('moveFolder', whole($event))"
         @new-folder="emit('newFolder', { id: $event.id, name: $event.name })"
-        @trash-folder="emit('trashFolder', $event)"
+        @trash-folder="emit('trashFolder', whole($event))"
       />
       <CloudDocumentList
         v-if="shown.documents.length"

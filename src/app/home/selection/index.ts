@@ -1,7 +1,6 @@
-import type { FolderEntry, FolderNode, FolderTree } from '@/app/home/folders'
+import { CLOUD_MOVE_DOCUMENTS_MAX } from '@open-pencil/cloud/contract'
 
-/** The most documents Home lets a person select at once, as many as a Cloud move or Trash handles. */
-export const MAX_SELECTED_DOCUMENTS = 100
+import type { FolderEntry, FolderNode, FolderTree } from '@/app/home/folders'
 
 /** A selection after a click, and whether it stopped short because it holds the most it may. */
 export interface SelectionChange {
@@ -11,12 +10,13 @@ export interface SelectionChange {
 
 /**
  * `selected` with `id` added, or taken off when it is in. A selection that holds the most takes
- * no more, which `limited` says, though one can always be taken off.
+ * no more, which `limited` says, though one can always be taken off. The most is what the server
+ * moves in one call, `CLOUD_MOVE_DOCUMENTS_MAX`, which Trash of many keeps to as well.
  */
 export function toggleSelected(
   selected: readonly string[],
   id: string,
-  max = MAX_SELECTED_DOCUMENTS
+  max = CLOUD_MOVE_DOCUMENTS_MAX
 ): SelectionChange {
   if (selected.includes(id))
     return { selected: selected.filter((kept) => kept !== id), limited: false }
@@ -39,7 +39,7 @@ export function selectRange(
   order: readonly string[],
   anchor: string | null,
   target: string,
-  max = MAX_SELECTED_DOCUMENTS
+  max = CLOUD_MOVE_DOCUMENTS_MAX
 ): SelectionChange {
   const from = anchor === null ? -1 : order.indexOf(anchor)
   const to = order.indexOf(target)
@@ -74,7 +74,7 @@ export function pickCard(
   anchor: string | null,
   id: string,
   extend: boolean,
-  max = MAX_SELECTED_DOCUMENTS
+  max = CLOUD_MOVE_DOCUMENTS_MAX
 ): CardPick {
   if (extend) return { ...selectRange(selected, order, anchor, id, max), anchor: anchor ?? id }
   const change = toggleSelected(selected, id, max)

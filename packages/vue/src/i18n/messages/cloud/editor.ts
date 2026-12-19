@@ -146,7 +146,7 @@ export const cloudMessageDefaults = {
   moveLoadingFolders: 'Loading folders…',
   moveFoldersFailed: 'Couldn’t load the folders',
   moveNoMatches: 'No workspaces or folders match.',
-  moveNoWorkspaces: 'You’re not an editor or admin of another workspace on this server.',
+  moveNoWorkspaces: 'You’re not an editor or admin of any workspace on this server.',
   moveFailedHeading: 'Couldn’t move the document',
   moveNotMovable:
     'It can’t be moved while it’s published as a library, listed in the community gallery, or still uploading. Unpublish it or wait, then try again.',
@@ -171,6 +171,7 @@ export const cloudMessageDefaults = {
   moveFolderFailedHeading: 'Couldn’t move the folder',
   batchPartialDescription:
     'The others went through. Close this to see them where they are, or try again for the ones listed.',
+  batchFailuresLabel: 'Files that failed',
   movedMany: count({ one: 'Moved {count} file.', many: 'Moved {count} files.' }),
   folderMoved: params('Moved the folder “{name}”.'),
   movedWhere: params('Now in {workspace}.'),
@@ -181,7 +182,7 @@ export const cloudMessageDefaults = {
   homeSelectedCount: count({ one: '{count} selected', many: '{count} selected' }),
   homeSelectionBar: 'Selected files',
   homeSelectionClear: 'Deselect',
-  homeSelected: 'Selected',
+  homeSelectionTrash: 'Move to Trash…',
   homeSelectionLimit: count({
     one: 'You can select up to {count} file at a time.',
     many: 'You can select up to {count} files at a time.'

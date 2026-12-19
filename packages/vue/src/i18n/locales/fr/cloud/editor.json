@@ -98,7 +98,7 @@
   "moveLoadingFolders": "Chargement des dossiers…",
   "moveFoldersFailed": "Impossible de charger les dossiers",
   "moveNoMatches": "Aucun espace de travail ni dossier ne correspond.",
-  "moveNoWorkspaces": "Vous n’êtes éditeur ni administrateur d’aucun autre espace de travail sur ce serveur.",
+  "moveNoWorkspaces": "Vous n’êtes éditeur ni administrateur d’aucun espace de travail sur ce serveur.",
   "moveFailedHeading": "Impossible de déplacer le document",
   "moveNotMovable": "Il ne peut pas être déplacé tant qu’il est publié comme bibliothèque, listé dans la galerie de la communauté ou en cours de téléversement. Annulez sa publication ou patientez, puis réessayez.",
   "moveForbidden": "Seul le propriétaire du document ou un administrateur de l’espace de travail peut le déplacer.",
@@ -118,6 +118,7 @@
   "moveBlocked": "Indisponible",
   "moveFolderFailedHeading": "Impossible de déplacer le dossier",
   "batchPartialDescription": "Les autres ont été déplacés. Fermez cette fenêtre pour les voir à leur nouvel emplacement, ou réessayez pour ceux de la liste.",
+  "batchFailuresLabel": "Fichiers en échec",
   "movedMany": {
     "one": "{count} fichier déplacé.",
     "many": "{count} fichiers déplacés."
@@ -132,7 +133,7 @@
   },
   "homeSelectionBar": "Fichiers sélectionnés",
   "homeSelectionClear": "Désélectionner",
-  "homeSelected": "Sélectionné",
+  "homeSelectionTrash": "Placer dans la corbeille…",
   "homeSelectionLimit": {
     "one": "Vous pouvez sélectionner jusqu’à {count} fichier à la fois.",
     "many": "Vous pouvez sélectionner jusqu’à {count} fichiers à la fois."

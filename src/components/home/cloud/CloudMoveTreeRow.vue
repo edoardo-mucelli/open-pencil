@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { tv } from 'tailwind-variants'
 import { computed } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import type { PickerNode } from '@/app/home/folders/picker'
 import AppButton from '@/components/ui/button/AppButton.vue'
-import moveTreeTheme from '@/theme/home/move-tree'
 
-import MoveDocumentTreeDraft from './MoveDocumentTreeDraft.vue'
-
-const moveTree = tv(moveTreeTheme)
+import CloudMoveTreeDraft from './CloudMoveTreeDraft.vue'
+import { cloudMoveTree } from './ui'
 
 /**
  * One row of the move dialog's tree: a workspace or a folder with its chevron, name, and a note
@@ -51,7 +48,7 @@ const emit = defineEmits<{
 }>()
 
 const t = useMessages('cloud/editor')
-const ui = moveTree()
+const ui = cloudMoveTree()
 const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}rem` }))
 </script>
 
@@ -89,7 +86,7 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     }}</AppButton>
   </div>
   <div v-else :style="indent">
-    <MoveDocumentTreeDraft
+    <CloudMoveTreeDraft
       :error="draftError"
       :pending="draftPending"
       @create="emit('create', $event)"

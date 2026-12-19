@@ -20,7 +20,6 @@ export default {
     statusIcon: 'size-3.5 shrink-0 animate-spin motion-reduce:animate-none',
     draft: 'flex min-h-7 flex-col gap-1 py-0.5 pe-1',
     draftRow: 'flex items-center gap-1.5',
-    draftError: 'text-2xs text-error',
     footer: 'flex items-center justify-start'
   }
 } as const

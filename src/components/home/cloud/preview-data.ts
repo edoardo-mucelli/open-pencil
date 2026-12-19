@@ -82,30 +82,30 @@ export const previewDocuments: CloudDocumentRow[] = [
 
 /** Folders a workspace with a few projects keeps on the server; the last two hold nothing yet. */
 export const previewFolders: FolderRow[] = [
-  { id: 'f-doop', parentId: null, name: 'Doop' },
-  { id: 'f-flash', parentId: 'f-doop', name: '0.2 Flashcards desktop' },
-  { id: 'f-archivio', parentId: 'f-doop', name: 'Archivio' },
-  { id: 'f-2025', parentId: 'f-archivio', name: '2025' },
-  { id: 'f-ricerca', parentId: 'f-2025', name: 'Ricerca' },
-  { id: 'f-prodotto', parentId: null, name: 'Prodotto' },
-  { id: 'f-sprint', parentId: 'f-prodotto', name: 'Sprint 12' },
-  { id: 'f-idee', parentId: null, name: 'Idee' }
+  { id: 'f-app', parentId: null, name: 'Mobile app' },
+  { id: 'f-onboarding', parentId: 'f-app', name: 'Onboarding' },
+  { id: 'f-archive', parentId: 'f-app', name: 'Archive' },
+  { id: 'f-2025', parentId: 'f-archive', name: '2025' },
+  { id: 'f-research', parentId: 'f-2025', name: 'Research' },
+  { id: 'f-product', parentId: null, name: 'Product' },
+  { id: 'f-sprint', parentId: 'f-product', name: 'Sprint 12' },
+  { id: 'f-ideas', parentId: null, name: 'Ideas' }
 ]
 
 /** The folders of `previewFolders` that hold a document, which a workspace lists without the empty ones. */
 export const occupiedPreviewFolders = previewFolders.filter(
-  (folder) => folder.id !== 'f-sprint' && folder.id !== 'f-idee'
+  (folder) => folder.id !== 'f-sprint' && folder.id !== 'f-ideas'
 )
 
 /** Files sitting in the folders above, by `folderId`, and one at the top. */
 export const folderDocuments: CloudDocumentRow[] = [
-  ['f-flash', '1 di 4', 220, 'Edited 2 hours ago', 'Ana'],
-  ['f-flash', '2 di 4', 200, 'Edited 2 hours ago', 'Ana'],
-  ['f-flash', '3 di 4', 180, 'Edited yesterday', 'You'],
-  ['f-flash', '4 di 4', 160, 'Edited yesterday', 'You'],
-  ['f-archivio', '[OLD] Onboarding', 30, 'Edited last month', 'Ben'],
-  ['f-ricerca', 'Interviste', 250, 'Edited last year', 'Chloe'],
-  ['f-prodotto', 'Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
+  ['f-onboarding', 'Step 1 of 4', 220, 'Edited 2 hours ago', 'Ana'],
+  ['f-onboarding', 'Step 2 of 4', 200, 'Edited 2 hours ago', 'Ana'],
+  ['f-onboarding', 'Step 3 of 4', 180, 'Edited yesterday', 'You'],
+  ['f-onboarding', 'Step 4 of 4', 160, 'Edited yesterday', 'You'],
+  ['f-archive', 'Old onboarding', 30, 'Edited last month', 'Ben'],
+  ['f-research', 'Interviews', 250, 'Edited last year', 'Chloe'],
+  ['f-product', 'Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
   [null, 'Loose document', 340, 'Edited last week', 'You']
 ].map(([folderId, name, hue, editedAt, editedBy], index) => ({
   id: `folder-${index}`,
