@@ -1,5 +1,5 @@
 import { noop } from 'es-toolkit'
-import { computed, type Ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 import type { CloudServicesClient } from '@open-pencil/cloud/client'
 import type { LibraryCatalog } from '@open-pencil/core/library'
@@ -46,8 +46,8 @@ export function pairedWithAgent(): boolean {
 }
 
 /** No document is in a Cloud folder without Cloud. */
-export function useCloudFolderTrail(): Readonly<Ref<readonly string[]>> {
-  return computed<readonly string[]>(() => [])
+export function useCloudFolderTrail() {
+  return shallowRef<string[]>([])
 }
 
 /** No account on OpenPencil Cloud without Cloud. */
