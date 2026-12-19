@@ -122,6 +122,16 @@ describe('searching the picker', () => {
     ])
   })
 
+  test('keeps the place picked, whatever its name, so a folder just made shows', () => {
+    const kept = { key: 'official/design', path: ['Brand'] }
+    expect(outline(searchPickerTree(tree, 'archive', kept))).toEqual([
+      'Design team',
+      '  Brand',
+      '  Product',
+      '    Archive'
+    ])
+  })
+
   test('matches a workspace by its name', () => {
     expect(outline(searchPickerTree(tree, 'person'))).toEqual(['Personal'])
   })

@@ -86,7 +86,7 @@ const workspaces = computed<PickerWorkspace[]>(() =>
   }))
 )
 const tree = computed(() => pickerTree(workspaces.value, made.value, locale.value))
-const shown = computed(() => searchPickerTree(tree.value, query.value))
+const shown = computed(() => searchPickerTree(tree.value, query.value, selection.value))
 const items = computed(() => (draft.value ? withDraftRow(shown.value, draft.value) : shown.value))
 const selectedNode = computed(() =>
   pickerPlaces(shown.value).find((place) => sameLocation(place.location, selection.value))

@@ -133,15 +133,22 @@ function foldedForSearch(text: string): string {
 /**
  * The part of `nodes` that matches `query`: the workspaces and folders whose name holds it, with
  * the ancestors that lead to them. Rows saying a workspace is loading or failed stay with it, so a
- * search never reads as empty before every workspace is in. A blank query keeps every row.
+ * search never reads as empty before every workspace is in. A blank query keeps every row. The
+ * place `kept`, the one picked, stays whatever its name, so a folder just made under a search
+ * shows where it was made.
  */
-export function searchPickerTree(nodes: readonly PickerNode[], query: string): PickerNode[] {
+export function searchPickerTree(
+  nodes: readonly PickerNode[],
+  query: string,
+  kept: MoveLocation | null = null
+): PickerNode[] {
   const needle = foldedForSearch(query.trim())
   if (needle === '') return [...nodes]
   const filter = (node: PickerNode): PickerNode | null => {
     if (!isPickerPlace(node)) return node
     const children = (node.children ?? []).map(filter).filter((child) => child !== null)
-    if (children.length === 0 && !foldedForSearch(node.name).includes(needle)) return null
+    const matches = foldedForSearch(node.name).includes(needle) || sameLocation(node.location, kept)
+    if (children.length === 0 && !matches) return null
     return { ...node, children: children.length ? children : undefined }
   }
   return nodes.map(filter).filter((node) => node !== null)
