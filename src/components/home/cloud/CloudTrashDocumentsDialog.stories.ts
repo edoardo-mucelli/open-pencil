@@ -31,8 +31,9 @@ type Story = StoryObj<typeof meta>
 /** It asks about the whole selection, with how many files go. */
 export const Standard: Story = {
   play: async () => {
-    const dialog = within(within(document.body).getByRole('dialog'))
-    await expect(dialog.getByText('Move 5 files to Trash?')).toBeVisible()
+    await expect(within(document.body).getByRole('dialog')).toHaveTextContent(
+      'Move 5 files to Trash?'
+    )
   }
 }
 

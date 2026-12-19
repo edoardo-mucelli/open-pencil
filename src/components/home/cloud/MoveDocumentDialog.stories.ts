@@ -26,14 +26,8 @@ type Args = {
 const server = { id: 'official', label: 'cloud.openpencil.dev' }
 
 function workspace(id: string, label: string, role: 'editor' | 'admin'): SaveDestination {
-  return {
-    key: `${server.id}/${id}`,
-    location: { providerId: 'openpencil-cloud', profileId: server.id, containerId: id },
-    label,
-    kind: 'workspace',
-    place: server,
-    role
-  }
+  const location = { providerId: 'openpencil-cloud', profileId: server.id, containerId: id }
+  return { key: `${server.id}/${id}`, location, label, kind: 'workspace', place: server, role }
 }
 
 const destinations = [
@@ -70,7 +64,7 @@ async function makeFolder(
   parent: MoveLocation,
   name: string
 ): Promise<CreateFolderOutcome> {
-  const listing = shown.value[parent.key]
+  const listing = shown.value[parent.key] as FolderListing | undefined
   if (listing?.state !== 'ready') return { ok: false, failure: 'unavailable' }
   const taken = listing.folders.some(
     (folder) =>
@@ -121,6 +115,14 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const dialog = () => within(document.body).getByRole('dialog')
+
+/** Clicks the folder `parent`, then New folder, and answers the box for the new name. */
+async function openNewFolder(parent: RegExp) {
+  const body = within(dialog())
+  await userEvent.click(await body.findByRole('treeitem', { name: parent }))
+  await userEvent.click(body.getByRole('button', { name: 'New folder' }))
+  return body.findByRole('textbox', { name: 'Folder name' })
+}
 
 /**
  * The tree opens on where the document is now, which says so and cannot be picked. Nothing is
@@ -188,10 +190,7 @@ export const NoSearchResults: Story = {
 export const NewFolder: Story = {
   play: async () => {
     const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
-    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
-    const input = await body.findByRole('textbox', { name: 'Folder name' })
-    await userEvent.type(input, 'Research{Enter}')
+    await userEvent.type(await openNewFolder(/Doop/), 'Research{Enter}')
     await waitFor(async () =>
       expect(await body.findByRole('treeitem', { name: /Research/ })).toHaveAttribute(
         'aria-selected',
@@ -205,23 +204,16 @@ export const NewFolder: Story = {
 /** A blank name is refused where it is typed. */
 export const NewFolderBlank: Story = {
   play: async () => {
-    const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
-    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
-    const input = await body.findByRole('textbox', { name: 'Folder name' })
-    await userEvent.type(input, '{Enter}')
-    await expect(await body.findByRole('alert')).toHaveTextContent('Enter a name.')
+    await userEvent.type(await openNewFolder(/Doop/), '{Enter}')
+    await expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Enter a name.')
   }
 }
 
 /** A slash in a name is only a character, so it makes a folder like any other. */
 export const NewFolderWithSlash: Story = {
   play: async () => {
-    const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
-    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
-    await userEvent.type(await body.findByRole('textbox', { name: 'Folder name' }), 'Q1/Q2{Enter}')
-    await expect(await body.findByRole('treeitem', { name: /Q1\/Q2/ })).toBeVisible()
+    await userEvent.type(await openNewFolder(/Doop/), 'Q1/Q2{Enter}')
+    await expect(await within(dialog()).findByRole('treeitem', { name: /Q1\/Q2/ })).toBeVisible()
   }
 }
 
@@ -229,9 +221,7 @@ export const NewFolderWithSlash: Story = {
 export const NewFolderNameTaken: Story = {
   play: async () => {
     const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Prodotto/ }))
-    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
-    const input = await body.findByRole('textbox', { name: 'Folder name' })
+    const input = await openNewFolder(/Prodotto/)
     await userEvent.type(input, 'archivio{Enter}')
     await expect(await body.findByRole('alert')).toHaveTextContent(
       'A folder with that name is already here. Use another name.'
@@ -245,11 +235,10 @@ export const NewFolderNameTaken: Story = {
 /** Escape leaves the new folder's name, not the dialog. */
 export const NewFolderCancelled: Story = {
   play: async () => {
-    const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
-    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
-    await userEvent.type(await body.findByRole('textbox', { name: 'Folder name' }), '{Escape}')
-    await expect(body.queryByRole('textbox', { name: 'Folder name' })).not.toBeInTheDocument()
+    await userEvent.type(await openNewFolder(/Doop/), '{Escape}')
+    await expect(
+      within(dialog()).queryByRole('textbox', { name: 'Folder name' })
+    ).not.toBeInTheDocument()
     await expect(dialog()).toBeVisible()
   }
 }
