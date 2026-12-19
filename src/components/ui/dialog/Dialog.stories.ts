@@ -236,6 +236,92 @@ export const FormSubmitBlocked: Story = {
 }
 
 /**
+ * A form dialog that only asks has nothing to fill in, so it has no body: the heading, the
+ * description, and the buttons. A failed submit adds the body, to say why.
+ */
+export const FormAsksOnly: Story = {
+  render: () => ({
+    components: { AppButton, AppDialogCancel, AppFormDialog },
+    setup() {
+      const open = ref(false)
+      const failed = ref<string | null>(null)
+      function submit() {
+        failed.value = 'The server could not be reached.'
+      }
+      return { open, failed, submit }
+    },
+    template: `
+      <AppButton @click="open = true">Move to Trash</AppButton>
+      <AppFormDialog v-model:open="open" heading="Move 3 files to Trash?" description="You can restore them from Trash for a while." :error="failed" error-heading="Couldn't move the files" @submit="submit">
+        <template #footer>
+          <AppDialogCancel />
+          <AppButton type="submit" color="error" variant="solid">Move to Trash</AppButton>
+        </template>
+      </AppFormDialog>
+    `
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(document.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'Move to Trash' }))
+    const dialog = await body.findByRole('dialog')
+    await expect(dialog.querySelector('[data-slot="dialog-body"]')).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }))
+    await expect(await within(dialog).findByText('The server could not be reached.')).toBeVisible()
+    await expect(dialog.querySelector('[data-slot="dialog-body"]')).not.toBeNull()
+  }
+}
+
+/**
+ * A caller that owns Escape for part of its content handles `escape-key-down`: calling
+ * `preventDefault` there keeps the dialog open, as a row where a name is typed does to leave only
+ * the row. Escape closes the dialog again once the caller lets it.
+ */
+export const FormEscapeHandledByCaller: Story = {
+  render: () => ({
+    components: { AppButton, AppDialogCancel, AppFormDialog, AppFormField, AppInput },
+    setup() {
+      const open = ref(false)
+      const name = ref('')
+      const naming = ref(false)
+      function keepWhileNaming(event: KeyboardEvent) {
+        if (naming.value) event.preventDefault()
+      }
+      return { open, name, naming, keepWhileNaming }
+    },
+    template: `
+      <AppButton @click="open = true">Move file</AppButton>
+      <AppFormDialog v-model:open="open" heading="Move file" @escape-key-down="keepWhileNaming" @submit="open = false">
+        <AppButton size="xs" variant="ghost" @click="naming = true">New folder</AppButton>
+        <AppFormField v-if="naming" label="Folder name" label-hidden>
+          <template #default="{ id }">
+            <AppInput :id="id" v-model="name" @keydown.esc.prevent.stop="naming = false" />
+          </template>
+        </AppFormField>
+        <template #footer>
+          <AppDialogCancel />
+          <AppButton type="submit" color="primary" variant="solid">Move here</AppButton>
+        </template>
+      </AppFormDialog>
+    `
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(document.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'Move file' }))
+    await userEvent.click(await body.findByRole('button', { name: 'New folder' }))
+    // Escape pressed in the dialog, outside the field that handles it, is kept from closing it.
+    await userEvent.keyboard('{Escape}')
+    await expect(body.getByRole('dialog')).toBeVisible()
+    await userEvent.type(await body.findByLabelText('Folder name'), '{Escape}')
+    await expect(body.queryByLabelText('Folder name')).not.toBeInTheDocument()
+    await expect(body.getByRole('dialog')).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument())
+  }
+}
+
+/**
  * Deleting something that can't be brought back waits for its name, typed in any letter case;
  * Enter confirms once it matches.
  */

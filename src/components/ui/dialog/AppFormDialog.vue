@@ -14,7 +14,11 @@ import type { DialogVariants } from './ui'
  * A dialog that is one form: its fields in the default slot, why the last try failed under them,
  * and its buttons in the `footer` slot, usually `AppDialogCancel` and a `type="submit"` button.
  * Enter in a field submits; a disabled or loading submit button stops that as it stops a click.
- * The caller closes the dialog when it is done.
+ * A dialog that only asks, with no fields, leaves the default slot empty and has no body until
+ * an `error` needs one. The caller closes the dialog when it is done, and owns Escape for content
+ * of its own, such as a row where a name is typed: it handles `escapeKeyDown` and calls
+ * `preventDefault` to keep the dialog open (`src/components/ui/dialog/Dialog.stories.ts`, Form,
+ * FormAsksOnly and FormEscapeHandledByCaller).
  */
 const {
   heading,
