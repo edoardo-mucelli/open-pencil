@@ -13,6 +13,12 @@ import {
 } from '#cloud/server/documents/errors'
 import { IMAGE_CONTENT_TYPE } from '#cloud/server/documents/images'
 import { workspaceRole } from '#cloud/server/documents/repository'
+import {
+  CHECKSUM_BATCH,
+  checksumsUsedElsewhere,
+  documentImageChecksums,
+  readByChecksum
+} from '#cloud/server/documents/move/images'
 import { documentSummary, getDocumentSummaryRow } from '#cloud/server/documents/summary'
 import type { ObjectStore } from '#cloud/server/objects'
 import type { CloudPolicy } from '#cloud/server/policy/policy'
@@ -32,9 +38,6 @@ const INSERT_BATCH = 500
 
 /** How many times a move starts over when the documents' images change under its plan. */
 const MOVE_ATTEMPTS = 3
-
-/** How many checksums one query names, well under a statement's limit of parameters. */
-const CHECKSUM_BATCH = 1000
 
 /** What happens to an image the documents use when they move, found before the move starts. */
 type ImagePlan =
@@ -81,80 +84,6 @@ type MovePlan = {
 /** The plan no longer fits the documents, which a save or a release changed meanwhile. */
 class StalePlanError extends Error {
   override readonly name = 'StalePlanError'
-}
-
-/** Runs `read` over `checksums` in batches and gathers what it answers. */
-async function readByChecksum<T>(
-  checksums: string[],
-  read: (batch: string[]) => Promise<T[]>
-): Promise<T[]> {
-  const rows: T[] = []
-  for (const batch of chunk(checksums, CHECKSUM_BATCH)) {
-    for (const row of await read(batch)) rows.push(row)
-  }
-  return rows
-}
-
-/** The checksums of every image the documents' revisions use, and of their covers. */
-async function documentImageChecksums(
-  executor: Executor,
-  documentIds: string[]
-): Promise<string[]> {
-  if (documentIds.length === 0) return []
-  const images = await executor
-    .selectFrom('revisionImage')
-    .innerJoin('documentRevision', 'documentRevision.id', 'revisionImage.revisionId')
-    .select('revisionImage.checksum')
-    .distinct()
-    .where('documentRevision.documentId', 'in', documentIds)
-    .execute()
-  const covers = await executor
-    .selectFrom('documentRevision')
-    .select('coverChecksum')
-    .distinct()
-    .where('documentId', 'in', documentIds)
-    .where('coverChecksum', 'is not', null)
-    .execute()
-  return uniq([
-    ...images.map((row) => row.checksum),
-    ...covers.flatMap((row) => (row.coverChecksum === null ? [] : [row.coverChecksum]))
-  ])
-}
-
-/**
- * Which of `checksums` a document of the workspace other than the moving ones uses, as an image or
- * as a cover. Only documents that use images reach it, so `documentIds` is never empty here.
- */
-async function checksumsUsedElsewhere(
-  executor: Executor,
-  input: { workspaceId: string; documentIds: string[]; checksums: string[] }
-): Promise<Set<string>> {
-  const used = new Set<string>()
-  const images = await readByChecksum(input.checksums, (batch) =>
-    executor
-      .selectFrom('revisionImage')
-      .innerJoin('documentRevision', 'documentRevision.id', 'revisionImage.revisionId')
-      .select('revisionImage.checksum')
-      .distinct()
-      .where('revisionImage.workspaceId', '=', input.workspaceId)
-      .where('revisionImage.checksum', 'in', batch)
-      .where('documentRevision.documentId', 'not in', input.documentIds)
-      .execute()
-  )
-  for (const row of images) used.add(row.checksum)
-  const covers = await readByChecksum(input.checksums, (batch) =>
-    executor
-      .selectFrom('documentRevision')
-      .innerJoin('document', 'document.id', 'documentRevision.documentId')
-      .select('documentRevision.coverChecksum')
-      .distinct()
-      .where('document.workspaceId', '=', input.workspaceId)
-      .where('document.id', 'not in', input.documentIds)
-      .where('documentRevision.coverChecksum', 'in', batch)
-      .execute()
-  )
-  for (const row of covers) if (row.coverChecksum !== null) used.add(row.coverChecksum)
-  return used
 }
 
 /**

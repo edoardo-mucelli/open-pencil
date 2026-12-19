@@ -71,7 +71,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
   /** The live folder, for someone who may change the folders of its workspace. */
   async function managedFolder(userId: string, folderId: string): Promise<FolderRow> {
     const folder = await findFolder(database, folderId)
-    if (!folder || folder.deletedAt !== null) throw new DocumentNotFoundError()
+    if (folder?.deletedAt !== null) throw new DocumentNotFoundError()
     await assertFolderManager(database, userId, folder.workspaceId)
     return folder
   }
@@ -264,7 +264,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
      */
     async trash(userId: string, folderId: string, now = new Date()): Promise<number> {
       const folder = await findFolder(database, folderId)
-      if (!folder || folder.deletedAt !== null) throw new DocumentNotFoundError()
+      if (folder?.deletedAt !== null) throw new DocumentNotFoundError()
       if (!(await workspaceRole(database, userId, folder.workspaceId))) {
         throw new DocumentNotFoundError()
       }

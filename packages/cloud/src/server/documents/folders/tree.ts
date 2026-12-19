@@ -76,10 +76,10 @@ export function subtree(folders: readonly FolderRow[], rootId: string): FolderRo
   if (!root) return []
   const found = [root]
   const seen = new Set([rootId])
-  for (let index = 0; index < found.length; index++) {
-    const parent = found[index]
+  // `found` grows as it is read, so the folders found below a folder are read in their turn.
+  for (const parent of found) {
     for (const folder of folders) {
-      if (folder.parentId !== parent?.id || seen.has(folder.id)) continue
+      if (folder.parentId !== parent.id || seen.has(folder.id)) continue
       seen.add(folder.id)
       found.push(folder)
     }
@@ -121,6 +121,21 @@ export function nameTaken(
   )
 }
 
+/** The live folder in `parentId` that has `name`, whatever its case. */
+function liveFolderNamed(
+  folders: readonly FolderRow[],
+  parentId: string | null,
+  name: string
+): FolderRow | undefined {
+  const wanted = name.toLowerCase()
+  return folders.find(
+    (folder) =>
+      folder.deletedAt === null &&
+      folder.parentId === parentId &&
+      folder.name.toLowerCase() === wanted
+  )
+}
+
 /** Whether the database refused a row because a unique index already holds its key. */
 export function isUniqueViolation(error: unknown): boolean {
   return isRecord(error) && error.code === '23505'
@@ -156,13 +171,7 @@ export async function reviveFolder(
       parentId = folder.id
       continue
     }
-    const wanted = folder.name.toLowerCase()
-    const standIn = folders.find(
-      (other) =>
-        other.deletedAt === null &&
-        other.parentId === parentId &&
-        other.name.toLowerCase() === wanted
-    )
+    const standIn = liveFolderNamed(folders, parentId, folder.name)
     if (standIn) {
       parentId = standIn.id
       continue

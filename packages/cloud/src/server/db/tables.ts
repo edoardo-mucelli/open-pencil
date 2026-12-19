@@ -16,25 +16,13 @@ import type { UsageTables } from '#cloud/server/usage/tables'
 import type { Account, Session } from 'better-auth'
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely'
 
-import type { DocumentVersionTable } from './document-version'
+import type { DocumentFolderTable } from './document/folder'
+import type { DocumentShareTable } from './document/share'
+import type { DocumentVersionTable } from './document/version'
 
 export type TimestampColumn = ColumnType<Date, Date | string | undefined, Date | string | null>
 
 export type UploadStatus = 'pending' | 'finalizing' | 'cleaning' | 'committed' | 'abandoned'
-
-export interface DocumentShareTable {
-  id: string
-  documentId: string
-  permission: DocumentPermission
-  secretHash: string
-  roomEpoch: Generated<number>
-  createdBy: string
-  createdAt: TimestampColumn
-  updatedAt: TimestampColumn
-  expiresAt: TimestampColumn | null
-  revokedAt: TimestampColumn | null
-  lastUsedAt: TimestampColumn | null
-}
 
 export interface DocumentGrantTable {
   id: string
@@ -127,21 +115,6 @@ export interface DocumentTable {
   disabledReason: Generated<string | null>
   /** The folder it is in, none at its workspace's top; see migration 026. */
   folderId: string | null
-}
-
-/**
- * A folder of a workspace's documents, inside its parent or at the top; see migration 026. One in
- * Trash keeps its row with `deletedAt`, so a document restored from Trash finds its way back.
- */
-export interface DocumentFolderTable {
-  id: string
-  workspaceId: string
-  parentId: string | null
-  name: string
-  createdBy: string | null
-  createdAt: TimestampColumn
-  updatedAt: TimestampColumn
-  deletedAt: TimestampColumn | null
 }
 
 /** A report someone filed about a document shared with them by link; see migration 032. */
@@ -613,4 +586,6 @@ export type NewStorageObject = Insertable<StorageObjectTable>
 export type Upload = Selectable<UploadTable>
 export type NewUpload = Insertable<UploadTable>
 
-export type { DocumentVersionTable } from './document-version'
+export type { DocumentFolderTable } from './document/folder'
+export type { DocumentShareTable } from './document/share'
+export type { DocumentVersionTable } from './document/version'

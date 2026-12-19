@@ -1,4 +1,4 @@
-import type { TimestampColumn } from './tables'
+import type { TimestampColumn } from '../tables'
 
 /**
  * What a version holds of the library its document was published as there, and the file the
