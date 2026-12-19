@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { ref } from 'vue'
+import { ref, type Ref } from 'vue'
 
-import type { MoveState } from '@/app/cloud/documents/move'
+import type { CreateFolderOutcome, MoveState } from '@/app/cloud/documents/move'
+import type { FolderRow } from '@/app/home/folders'
 import type { FolderListing, MoveLocation } from '@/app/home/folders/picker'
 import type { SaveDestination } from '@/components/save-to/types'
 
@@ -41,21 +42,48 @@ const destinations = [
   workspace('brand', 'Brand archive', 'editor')
 ]
 
-const designNames = [
-  'Prodotto / Archivio / Course summary',
-  'Prodotto / Archivio / 2025 / Q4 review',
-  'Prodotto / Roadmap',
-  'Doop / Flashcards desktop / 1 di 4',
-  'Onboarding flow',
-  'Loose document'
+const designFolders: FolderRow[] = [
+  { id: 'f-prodotto', parentId: null, name: 'Prodotto' },
+  { id: 'f-archivio', parentId: 'f-prodotto', name: 'Archivio' },
+  { id: 'f-2025', parentId: 'f-archivio', name: '2025' },
+  { id: 'f-sprint', parentId: 'f-prodotto', name: 'Sprint 12' },
+  { id: 'f-doop', parentId: null, name: 'Doop' },
+  { id: 'f-flash', parentId: 'f-doop', name: 'Flashcards desktop' }
 ]
 const listings: Record<string, FolderListing> = {
-  'official/design': { state: 'ready', names: designNames, empty: [['Prodotto', 'Sprint 12']] },
-  'official/personal': { state: 'ready', names: ['Sketches / Logo', 'Notes'], empty: [] },
-  'official/brand': { state: 'ready', names: [], empty: [] }
+  'official/design': { state: 'ready', folders: designFolders },
+  'official/personal': {
+    state: 'ready',
+    folders: [{ id: 'f-sketches', parentId: null, name: 'Sketches' }]
+  },
+  'official/brand': { state: 'ready', folders: [] }
 }
 /** The document is in Prodotto / Archivio, which opens to show it. */
-const current: MoveLocation = { key: 'official/design', path: ['Prodotto', 'Archivio'] }
+const current: MoveLocation = { key: 'official/design', folderId: 'f-archivio' }
+
+/**
+ * What the server does when a folder is made: a name a sibling has is refused, whatever its case,
+ * and any other makes the folder, which the dialog then lists.
+ */
+async function makeFolder(
+  shown: Ref<Record<string, FolderListing>>,
+  parent: MoveLocation,
+  name: string
+): Promise<CreateFolderOutcome> {
+  const listing = shown.value[parent.key]
+  if (listing?.state !== 'ready') return { ok: false, failure: 'unavailable' }
+  const taken = listing.folders.some(
+    (folder) =>
+      folder.parentId === parent.folderId && folder.name.toLowerCase() === name.toLowerCase()
+  )
+  if (taken) return { ok: false, failure: 'name-taken' }
+  const folder: FolderRow = { id: `new-${name}`, parentId: parent.folderId, name }
+  shown.value = {
+    ...shown.value,
+    [parent.key]: { state: 'ready', folders: [...listing.folders, folder] }
+  }
+  return { ok: true, place: { key: parent.key, folderId: folder.id } }
+}
 
 const meta = {
   title: 'App/Cloud/Move Document Dialog',
@@ -73,10 +101,18 @@ const meta = {
   },
   render: (args) => ({
     components: { MoveDocumentDialog },
-    setup: () => ({ args, selection: ref(args.selection) }),
+    setup: () => {
+      const shown = ref({ ...args.listings })
+      return {
+        args,
+        shown,
+        selection: ref(args.selection),
+        createFolder: (parent: MoveLocation, name: string) => makeFolder(shown, parent, name)
+      }
+    },
     template: `
       <div class="h-160">
-        <MoveDocumentDialog :open="true" v-model:selection="selection" :heading="args.heading" :description="args.description" :failed-heading="args.failedHeading" :blocked="args.blocked" :destinations="args.destinations" :listings="args.listings" :current="args.current" :state="args.state" @move="args.onMove" @load="args.onLoad" />
+        <MoveDocumentDialog :open="true" v-model:selection="selection" :heading="args.heading" :description="args.description" :failed-heading="args.failedHeading" :blocked="args.blocked" :destinations="args.destinations" :listings="shown" :current="args.current" :state="args.state" :create-folder="createFolder" @move="args.onMove" @load="args.onLoad" />
       </div>`
   })
 } satisfies Meta<Args>
@@ -148,7 +184,7 @@ export const NoSearchResults: Story = {
   }
 }
 
-/** New folder opens a row inside the folder last clicked; Enter makes it and picks it. */
+/** New folder opens a row inside the folder last clicked; Enter makes it on the server and picks it. */
 export const NewFolder: Story = {
   play: async () => {
     const body = within(dialog())
@@ -156,16 +192,18 @@ export const NewFolder: Story = {
     await userEvent.click(body.getByRole('button', { name: 'New folder' }))
     const input = await body.findByRole('textbox', { name: 'Folder name' })
     await userEvent.type(input, 'Research{Enter}')
-    await expect(await body.findByRole('treeitem', { name: /Research/ })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    await waitFor(async () =>
+      expect(await body.findByRole('treeitem', { name: /Research/ })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
     )
     await expect(body.getByRole('button', { name: 'Move here' })).toBeEnabled()
   }
 }
 
-/** A name with the folder separator, or none, is refused where it is typed. */
-export const NewFolderRefused: Story = {
+/** A blank name is refused where it is typed. */
+export const NewFolderBlank: Story = {
   play: async () => {
     const body = within(dialog())
     await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
@@ -173,8 +211,34 @@ export const NewFolderRefused: Story = {
     const input = await body.findByRole('textbox', { name: 'Folder name' })
     await userEvent.type(input, '{Enter}')
     await expect(await body.findByRole('alert')).toHaveTextContent('Enter a name.')
-    await userEvent.type(input, 'A / B')
-    await expect(body.getByRole('alert')).toHaveTextContent('A name can’t contain “ / ”.')
+  }
+}
+
+/** A slash in a name is only a character, so it makes a folder like any other. */
+export const NewFolderWithSlash: Story = {
+  play: async () => {
+    const body = within(dialog())
+    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
+    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
+    await userEvent.type(await body.findByRole('textbox', { name: 'Folder name' }), 'Q1/Q2{Enter}')
+    await expect(await body.findByRole('treeitem', { name: /Q1\/Q2/ })).toBeVisible()
+  }
+}
+
+/** A name a folder beside it has is told in its row, which stays open for another name. */
+export const NewFolderNameTaken: Story = {
+  play: async () => {
+    const body = within(dialog())
+    await userEvent.click(await body.findByRole('treeitem', { name: /Prodotto/ }))
+    await userEvent.click(body.getByRole('button', { name: 'New folder' }))
+    const input = await body.findByRole('textbox', { name: 'Folder name' })
+    await userEvent.type(input, 'archivio{Enter}')
+    await expect(await body.findByRole('alert')).toHaveTextContent(
+      'A folder with that name is already here. Use another name.'
+    )
+    await expect(input).toHaveValue('archivio')
+    await userEvent.type(input, ' 2{Enter}')
+    await expect(await body.findByRole('treeitem', { name: /archivio 2/ })).toBeVisible()
   }
 }
 
@@ -208,7 +272,10 @@ export const WorkspaceFailedToLoad: Story = {
 }
 
 export const Moving: Story = {
-  args: { state: { kind: 'moving' }, selection: { key: 'official/personal', path: ['Sketches'] } }
+  args: {
+    state: { kind: 'moving' },
+    selection: { key: 'official/personal', folderId: 'f-sketches' }
+  }
 }
 export const NotMovable: Story = {
   args: { state: { kind: 'error', failure: 'not-movable' } }
@@ -222,55 +289,46 @@ export const NoOtherWorkspace: Story = {
   args: { destinations: [], listings: {}, current: null }
 }
 
-/** Many files move one after another, and the dialog says which one it is on. */
+/** Many files move in one go; the dialog says what moves, and nothing does when one cannot. */
 export const ManyMoving: Story = {
   args: {
     heading: 'Move 8 files',
     current: null,
-    state: { kind: 'moving', progress: { current: 3, total: 8 } },
-    selection: { key: 'official/personal', path: ['Sketches'] }
-  },
-  play: async () => {
-    await expect(await within(dialog()).findByText('Moving 3 of 8…')).toBeVisible()
+    state: { kind: 'moving' },
+    selection: { key: 'official/personal', folderId: 'f-sketches' }
   }
 }
 
-/** The files that did not move are listed with why; the others went where they were sent. */
-export const ManyPartialFailure: Story = {
+/** Nothing moved, because one of the files cannot be: the dialog says so and stays open. */
+export const ManyNotMovable: Story = {
   args: {
     heading: 'Move 2 files',
     current: null,
-    state: {
-      kind: 'partial',
-      failed: [
-        { id: '1', name: 'Prodotto / Roadmap', failure: 'forbidden' },
-        { id: '2', name: 'Onboarding flow', failure: 'not-movable' }
-      ]
-    },
-    selection: { key: 'official/personal', path: ['Sketches'] }
+    state: { kind: 'error', failure: 'not-movable' },
+    selection: { key: 'official/personal', folderId: 'f-sketches' }
   },
   play: async () => {
-    const body = within(dialog())
-    await expect(await body.findByText('2 files couldn’t be moved')).toBeVisible()
-    await expect(body.getByText('Prodotto / Roadmap')).toBeVisible()
-    await expect(body.getByText('Onboarding flow')).toBeVisible()
-    await expect(body.getAllByRole('listitem')).toHaveLength(2)
+    await expect(
+      await within(dialog()).findByText(/It can’t be moved while it’s published as a library/)
+    ).toBeVisible()
   }
 }
+
+const folderMoveArgs = {
+  heading: 'Move the folder “Archivio”',
+  description:
+    'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
+  failedHeading: 'Couldn’t move the folder',
+  current: { key: 'official/design', folderId: 'f-prodotto' },
+  blocked: { key: 'official/design', folderId: 'f-archivio' }
+} satisfies Partial<Args>
 
 /**
  * A folder is moved: it and the folders inside it are shown but cannot be picked, and the folder
  * it is in now is marked as the current location.
  */
 export const MoveFolder: Story = {
-  args: {
-    heading: 'Move the folder “Archivio”',
-    description:
-      'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
-    failedHeading: 'Couldn’t move the folder',
-    current: { key: 'official/design', path: ['Prodotto'] },
-    blocked: { key: 'official/design', path: ['Prodotto', 'Archivio'] }
-  },
+  args: folderMoveArgs,
   play: async () => {
     const body = within(dialog())
     const archive = await body.findByRole('treeitem', { name: /Archivio/ })
@@ -282,5 +340,30 @@ export const MoveFolder: Story = {
     await expect(body.getByRole('button', { name: 'Move here' })).toBeDisabled()
     await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
     await expect(body.getByRole('button', { name: 'Move here' })).toBeEnabled()
+  }
+}
+
+/** The server refused a folder that has the name of one in the place picked. */
+export const MoveFolderNameTaken: Story = {
+  args: {
+    ...folderMoveArgs,
+    state: { kind: 'error', failure: 'name-taken' },
+    selection: { key: 'official/design', folderId: 'f-doop' }
+  },
+  play: async () => {
+    await expect(
+      await within(dialog()).findByText(
+        'A folder with the same name is already there. Rename one of them and try again.'
+      )
+    ).toBeVisible()
+  }
+}
+
+/** A document in the folder cannot move, so nothing did. */
+export const MoveFolderNotMovable: Story = {
+  args: {
+    ...folderMoveArgs,
+    state: { kind: 'error', failure: 'folder-not-movable' },
+    selection: { key: 'official/personal', folderId: null }
   }
 }

@@ -1,18 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import {
-  documentLabel,
-  planDocumentMoves,
-  planFolderMoves,
-  runBatch,
-  type BatchProgress
-} from '@/app/cloud/documents/batch'
+import { runBatch, type BatchProgress } from '@/app/cloud/documents/batch'
 
 const subjects = [
-  { id: '1', name: 'Product / Roadmap' },
-  { id: '2', name: 'Product / Archive / Summary' },
+  { id: '1', name: 'Roadmap' },
+  { id: '2', name: 'Summary' },
   { id: '3', name: 'Loose' },
-  { id: '4', name: 'Brand / Logo' }
+  { id: '4', name: 'Logo' }
 ]
 
 describe('running a batch one document at a time', () => {
@@ -67,8 +61,8 @@ describe('running a batch one document at a time', () => {
     )
     expect(outcome.done.map((subject) => subject.id)).toEqual(['1', '3'])
     expect(outcome.failed).toEqual([
-      { id: '2', name: 'Product / Archive / Summary', failure: 'forbidden' },
-      { id: '4', name: 'Brand / Logo', failure: 'quota' }
+      { id: '2', name: 'Summary', failure: 'forbidden' },
+      { id: '4', name: 'Logo', failure: 'quota' }
     ])
   })
 
@@ -81,7 +75,7 @@ describe('running a batch one document at a time', () => {
       },
       { unexpected: 'unavailable' }
     )
-    expect(outcome.failed).toEqual([{ id: '1', name: 'Product / Roadmap', failure: 'unavailable' }])
+    expect(outcome.failed).toEqual([{ id: '1', name: 'Roadmap', failure: 'unavailable' }])
     expect(outcome.done.map((subject) => subject.id)).toEqual(['2', '3', '4'])
   })
 
@@ -94,72 +88,5 @@ describe('running a batch one document at a time', () => {
       { unexpected: 'failed' }
     )
     expect(outcome).toEqual({ done: [], failed: [] })
-  })
-})
-
-describe('moving documents into a folder', () => {
-  test('each keeps its own label in the folder', () => {
-    const { moves, skipped } = planDocumentMoves(subjects, ['Work', '2025'], true)
-    expect(skipped).toEqual([])
-    expect(moves.map((move) => move.to)).toEqual([
-      'Work / 2025 / Roadmap',
-      'Work / 2025 / Summary',
-      'Work / 2025 / Loose',
-      'Work / 2025 / Logo'
-    ])
-  })
-
-  test('the top level takes the label alone, and a document that sits there is skipped', () => {
-    const { moves, skipped } = planDocumentMoves(subjects, [], true)
-    expect(moves.map((move) => move.to)).toEqual(['Roadmap', 'Summary', 'Logo'])
-    expect(skipped.map((subject) => subject.id)).toEqual(['3'])
-  })
-
-  test('a document already there is skipped in its own workspace', () => {
-    const { moves, skipped } = planDocumentMoves(subjects, ['Product'], true)
-    expect(skipped.map((subject) => subject.id)).toEqual(['1'])
-    expect(moves.map((move) => move.id)).toEqual(['2', '3', '4'])
-  })
-
-  test('another workspace moves a document even when its name stays', () => {
-    const { moves, skipped } = planDocumentMoves(subjects, ['Product'], false)
-    expect(skipped).toEqual([])
-    expect(moves.map((move) => move.id)).toEqual(['1', '2', '3', '4'])
-    expect(moves[0]?.to).toBe('Product / Roadmap')
-  })
-
-  test('a name keeps what reads as a label when it has no folders', () => {
-    expect(documentLabel('Product / Roadmap')).toBe('Roadmap')
-    expect(documentLabel('Loose')).toBe('Loose')
-  })
-})
-
-describe('moving a folder to another workspace', () => {
-  test('the documents under it keep their structure below the folder', () => {
-    const moves = planFolderMoves(subjects, ['Product'], ['Design', 'Docs'])
-    expect(moves).toEqual([
-      { id: '1', name: 'Product / Roadmap', to: 'Design / Docs / Product / Roadmap' },
-      {
-        id: '2',
-        name: 'Product / Archive / Summary',
-        to: 'Design / Docs / Product / Archive / Summary'
-      }
-    ])
-  })
-
-  test('a subfolder lands at the top with its own name', () => {
-    expect(planFolderMoves(subjects, ['Product', 'Archive'], []).map((move) => move.to)).toEqual([
-      'Archive / Summary'
-    ])
-  })
-
-  test('documents outside the folder, or only named like it, stay out', () => {
-    expect(
-      planFolderMoves(
-        [{ id: '9', name: 'Production / Plan' }, ...subjects],
-        ['Product'],
-        ['X']
-      ).map((move) => move.id)
-    ).toEqual(['1', '2'])
   })
 })

@@ -1,25 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 
-import { documentNameParts } from '@/app/shell/menu/document-name'
+import { folderTrailLabel } from '@/app/shell/menu/document-name'
 
-describe('a document’s title', () => {
-  test('shows the folders muted and the label after them', () => {
-    expect(documentNameParts('Product / Archive / Course summary')).toEqual({
-      folders: 'Product / Archive /',
-      leaf: 'Course summary'
-    })
-    expect(documentNameParts('Product / Roadmap')).toEqual({
-      folders: 'Product /',
-      leaf: 'Roadmap'
-    })
+describe('the folders above a document’s title', () => {
+  test('are shown muted, from the top down, each followed by a slash', () => {
+    expect(folderTrailLabel(['Product', 'Archive'])).toBe('Product / Archive /')
+    expect(folderTrailLabel(['Product'])).toBe('Product /')
   })
 
-  test('a name without folders is all label', () => {
-    expect(documentNameParts('Loose')).toEqual({ folders: '', leaf: 'Loose' })
-    expect(documentNameParts('Q1/Q2 plan')).toEqual({ folders: '', leaf: 'Q1/Q2 plan' })
+  test('are none for a document at the top of its workspace', () => {
+    expect(folderTrailLabel([])).toBe('')
   })
 
-  test('a name of only separators is shown as it is', () => {
-    expect(documentNameParts(' / ')).toEqual({ folders: '', leaf: ' / ' })
+  test('name a folder as it is, a slash in its name included', () => {
+    expect(folderTrailLabel(['Q1/Q2'])).toBe('Q1/Q2 /')
   })
 })

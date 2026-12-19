@@ -13,7 +13,7 @@ import { computed } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import type { DocumentFolder } from '@/app/home/folders'
+import type { FolderNode } from '@/app/home/folders'
 import AppCollapsible from '@/components/ui/collapsible/AppCollapsible.vue'
 import AppContextMenuRoot from '@/components/ui/menu/AppContextMenuRoot.vue'
 import AppContextMenuTrigger from '@/components/ui/menu/AppContextMenuTrigger.vue'
@@ -41,24 +41,24 @@ const {
   canOrganize = false,
   isOpen
 } = defineProps<{
-  folder: DocumentFolder<CloudDocumentRow>
+  folder: FolderNode<CloudDocumentRow>
   view: 'grid' | 'list'
   canDelete?: boolean
   canMove?: boolean
   /** The person may rename documents and manage folders here. */
   canOrganize?: boolean
-  isOpen: (path: string) => boolean
+  isOpen: (folderId: string) => boolean
 }>()
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
   rename: [document: CloudDocumentRow]
-  toggle: [path: string, open: boolean]
-  renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
-  moveFolder: [folder: DocumentFolder<CloudDocumentRow>]
-  newFolder: [folder: DocumentFolder<CloudDocumentRow>]
-  trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  toggle: [folderId: string, open: boolean]
+  renameFolder: [folder: FolderNode<CloudDocumentRow>]
+  moveFolder: [folder: FolderNode<CloudDocumentRow>]
+  newFolder: [folder: FolderNode<CloudDocumentRow>]
+  trashFolder: [folder: FolderNode<CloudDocumentRow>]
 }>()
 
 const t = useMessages('cloud/editor')
@@ -72,15 +72,15 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
 
 <template>
   <AppCollapsible
-    :open="isOpen(folder.path)"
+    :open="isOpen(folder.id)"
     :ui="{
       header: 'group/row',
       trigger: 'py-1 text-sm font-medium',
       label: 'flex-1',
       content: 'min-w-0'
     }"
-    :data-folder="folder.path"
-    @update:open="emit('toggle', folder.path, $event)"
+    :data-folder="folder.id"
+    @update:open="emit('toggle', folder.id, $event)"
   >
     <template #label>
       <AppContextMenuRoot :disabled="!canOrganize">
@@ -176,7 +176,7 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
     <div v-if="hasContent" class="flex min-w-0 flex-col gap-5 ps-5 pt-3 pb-2">
       <CloudFolder
         v-for="subfolder in folder.folders"
-        :key="subfolder.path"
+        :key="subfolder.id"
         :folder="subfolder"
         :view="view"
         :can-delete="canDelete"
@@ -187,7 +187,7 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
         @delete="emit('delete', $event)"
         @move="emit('move', $event)"
         @rename="emit('rename', $event)"
-        @toggle="(path, open) => emit('toggle', path, open)"
+        @toggle="(folderId, open) => emit('toggle', folderId, open)"
         @rename-folder="emit('renameFolder', $event)"
         @move-folder="emit('moveFolder', $event)"
         @new-folder="emit('newFolder', $event)"

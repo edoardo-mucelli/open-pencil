@@ -11,6 +11,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
+import { useCloudFolderTrail } from '@/app/cloud/integration'
 import { provideTabEditorStore } from '@/app/editor/active-store'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { interfaceScaleFactor } from '@/app/shell/interface-scale'
@@ -51,6 +52,7 @@ const showChrome = appRuntimeConfig.showChrome
 const { tab } = defineProps<{ tab: Tab }>()
 const store = tab.store
 provideTabEditorStore(store)
+const folderTrail = useCloudFolderTrail(() => store.getStorageBinding())
 const { isMobile } = useViewportKind()
 /** Whether the AI chat floats over the canvas while the panels are hidden; Toggle AI chat opens it too. */
 const floatingChat = floatingChatOpen(store)
@@ -193,6 +195,7 @@ const { pending: roomPending } = useRoomActions()
                 v-if="canvasAlone"
                 mode="preview"
                 :document-name="store.state.documentName"
+                :folders="folderTrail"
                 :shortcut="formatShortcut(appMenuShortcut('toggle-preview')) ?? ''"
                 :motion="store.playMotionState()"
                 @toggle-motion="store.togglePlayMotion()"
@@ -203,6 +206,7 @@ const { pending: roomPending } = useRoomActions()
                 v-else
                 mode="collapsed"
                 :document-name="store.state.documentName"
+                :folders="folderTrail"
                 :shortcut="formatShortcut(appMenuShortcut('toggle-ui')) ?? ''"
                 :chat-open="floatingChat"
                 @show-ui="store.state.showUI = true"

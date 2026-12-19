@@ -3,7 +3,7 @@ import { computed, provide, watch } from 'vue'
 
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
-import { folderKey, groupDocumentsByFolder, type DocumentFolder } from '@/app/home/folders'
+import { buildFolderTree, folderChain, type FolderNode, type FolderRow } from '@/app/home/folders'
 import { useOpenFolders } from '@/app/home/open-folders'
 import { visibleDocumentIDs } from '@/app/home/selection'
 import { documentSelectionKey } from '@/app/home/selection/context'
@@ -38,7 +38,7 @@ const {
   folderScope = null,
   canMove = false,
   canOrganize = false,
-  emptyFolders = []
+  folders = []
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -52,16 +52,16 @@ const {
   /** The person may delete the designs listed here. */
   canDelete?: boolean
   /**
-   * The workspace whose files are grouped into folders by their names, under which each folder's
-   * open state is kept; none lists the files flat, as a search does.
+   * The workspace whose files are grouped into its folders, under which each folder's open state
+   * is kept; none lists the files flat, as a search does.
    */
   folderScope?: string | null
   /** The person may ask to move the designs listed here to another workspace. */
   canMove?: boolean
   /** The person may rename documents and make, rename, and delete folders in the workspace. */
   canOrganize?: boolean
-  /** Folders to list although no document is in them yet, each as its folders from the top down. */
-  emptyFolders?: readonly (readonly string[])[]
+  /** The workspace's folders on the server, empty ones too, which the documents sit in by `folderId`. */
+  folders?: readonly FolderRow[]
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
@@ -72,16 +72,16 @@ const emit = defineEmits<{
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
   rename: [document: CloudDocumentRow]
-  renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
-  moveFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  renameFolder: [folder: FolderNode<CloudDocumentRow>]
+  moveFolder: [folder: FolderNode<CloudDocumentRow>]
   /** The selected documents are to be moved, or moved to Trash. */
   moveSelection: []
   trashSelection: []
   /** A click would select more than a selection may hold. */
   selectionLimit: []
-  /** A folder is made inside `parent`, the workspace's top level when it is empty. */
-  newFolder: [parent: string[]]
-  trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  /** A folder is made inside `parent`, the workspace's top level when it is null. */
+  newFolder: [parent: { id: string; name: string } | null]
+  trashFolder: [folder: FolderNode<CloudDocumentRow>]
   newDesign: []
   members: []
   refresh: []
@@ -103,14 +103,18 @@ const flat = computed(() => documents.map((item) => ({ item, label: item.name })
 const tree = computed(() =>
   folderScope === null
     ? null
-    : groupDocumentsByFolder(documents, (document) => document.name, locale.value, emptyFolders)
+    : buildFolderTree(documents, folders, {
+        nameOf: (document) => document.name,
+        folderOf: (document) => document.folderId,
+        locale: locale.value
+      })
 )
 // A workspace that is one folder shows it open; with more, or with loose files, all start closed.
 const openFolders = useOpenFolders(
   () => folderScope ?? '',
   () => {
     const [only, ...others] = tree.value?.folders ?? []
-    return only && !others.length && !tree.value?.documents.length ? [only.path] : []
+    return only && !others.length && !tree.value?.documents.length ? [only.id] : []
   }
 )
 // Documents are selected where the person may delete them; the range a Shift click takes follows
@@ -124,15 +128,15 @@ const selecting = useDocumentSelection(selection, {
   limited: () => emit('selectionLimit')
 })
 provide(documentSelectionKey, { selected: selecting.selected, select: selecting.select })
-// A folder made while its parents are closed would be made out of sight, so they open.
+// A folder made while its parents are closed would be made out of sight, so they open. The first
+// reading of a workspace is no folder made.
 watch(
-  () => emptyFolders.map((folder) => [...folder]),
+  () => folders,
   (now, before) => {
-    const known = new Set(before.map(folderKey))
-    for (const folder of now.filter((candidate) => !known.has(folderKey(candidate)))) {
-      for (let depth = 1; depth < folder.length; depth += 1) {
-        openFolders.setOpen(folderKey(folder.slice(0, depth)), true)
-      }
+    if (before.length === 0) return
+    const known = new Set(before.map((folder) => folder.id))
+    for (const folder of now.filter((candidate) => !known.has(candidate.id))) {
+      for (const parent of folderChain(now, folder.parentId)) openFolders.setOpen(parent.id, true)
     }
   }
 )
@@ -169,7 +173,7 @@ watch(
           size="sm"
           variant="ghost"
           data-test-id="home-new-folder"
-          @click="emit('newFolder', [])"
+          @click="emit('newFolder', null)"
         >
           <template #leading><icon-lucide-folder-plus class="size-3.5" /></template>
           {{ t.homeNewFolder }}
@@ -273,7 +277,7 @@ watch(
     <div v-else-if="tree" class="flex min-w-0 flex-col gap-5">
       <CloudFolder
         v-for="folder in tree.folders"
-        :key="folder.path"
+        :key="folder.id"
         :folder="folder"
         :view="view"
         :can-delete="canDelete"
@@ -287,7 +291,7 @@ watch(
         @toggle="openFolders.setOpen"
         @rename-folder="emit('renameFolder', $event)"
         @move-folder="emit('moveFolder', $event)"
-        @new-folder="emit('newFolder', $event.segments)"
+        @new-folder="emit('newFolder', { id: $event.id, name: $event.name })"
         @trash-folder="emit('trashFolder', $event)"
       />
       <CloudDocumentList

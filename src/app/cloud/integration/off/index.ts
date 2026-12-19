@@ -1,5 +1,5 @@
 import { noop } from 'es-toolkit'
-import { computed } from 'vue'
+import { computed, type Ref } from 'vue'
 
 import type { CloudServicesClient } from '@open-pencil/cloud/client'
 import type { LibraryCatalog } from '@open-pencil/core/library'
@@ -43,6 +43,11 @@ export const openingCloudLink = computed(() => false)
 /** Agents pair with the editor through a Cloud server. */
 export function pairedWithAgent(): boolean {
   return false
+}
+
+/** No document is in a Cloud folder without Cloud. */
+export function useCloudFolderTrail(): Readonly<Ref<readonly string[]>> {
+  return computed<readonly string[]>(() => [])
 }
 
 /** No account on OpenPencil Cloud without Cloud. */

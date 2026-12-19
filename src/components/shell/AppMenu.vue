@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { templateRef } from '@vueuse/core'
 import { MenubarContent, MenubarMenu, MenubarPortal, MenubarTrigger } from 'reka-ui'
-import { useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 import { vTestId } from '@open-pencil/vue/testing'
 
+import { useCloudFolderTrail } from '@/app/cloud/integration'
 import { useEditorStore } from '@/app/editor/active-store'
 import { openSettingsDialog } from '@/app/settings/dialog'
 import { useAppMenu } from '@/app/shell/menu/app-menu'
-import { useDocumentNameRename } from '@/app/shell/menu/document-name'
+import { folderTrailLabel, useDocumentNameRename } from '@/app/shell/menu/document-name'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 import { animationsEnabled } from '@/app/shell/motion'
 import { resolvedAppTheme } from '@/app/shell/theme'
-import { toast } from '@/app/shell/ui'
 import BrandMark from '@/components/brand/BrandMark.vue'
 import { CloudDocumentStatusHost, CloudReportButton } from '@/components/cloud/integration'
 import AppMenuItems from '@/components/shell/AppMenuItems.vue'
@@ -27,10 +27,9 @@ import { IS_TAURI } from '@/constants'
 
 const store = useEditorStore()
 
-const cloud = useMessages('cloud/editor')
-const { rename, editingName, nameParts, startRename, commitRename } = useDocumentNameRename(store, {
-  refused: () => toast.error(cloud.value.nameHasSeparator)
-})
+const { rename, editingName, startRename, commitRename } = useDocumentNameRename(store)
+const folderTrail = useCloudFolderTrail(() => store.getStorageBinding())
+const folders = computed(() => folderTrailLabel(folderTrail.value))
 const nameInput = templateRef<HTMLInputElement>('nameInput')
 
 watch(nameInput, (input) => {
@@ -61,20 +60,20 @@ const { choose: chooseMenuAction, run: runChosenAction } = useChosenMenuAction()
         :appearance="resolvedAppTheme"
         class="size-6"
       />
-      <!-- The folders the document is in stay as they are; only the label after them is renamed. -->
+      <!-- The folders the document is in are shown beside its name; only the name is renamed. -->
       <div class="flex min-w-0 flex-1 items-center">
         <span
-          v-if="nameParts.folders"
+          v-if="folders"
           data-test-id="app-document-folders"
           class="min-w-0 shrink truncate ps-1 text-xs text-muted"
-          >{{ nameParts.folders }}</span
+          >{{ folders }}</span
         >
         <input
           v-if="editingName"
           ref="nameInput"
           data-test-id="app-document-name-input"
           class="min-w-0 flex-1 rounded border border-accent bg-input px-1 py-0.5 text-xs text-surface outline-none"
-          :value="nameParts.leaf"
+          :value="store.state.documentName"
           @blur="commitRename($event)"
           @keydown="rename.onKeydown"
         />
@@ -83,7 +82,7 @@ const { choose: chooseMenuAction, run: runChosenAction } = useChosenMenuAction()
           data-test-id="app-document-name"
           class="min-w-0 flex-1 cursor-default truncate rounded px-1 py-0.5 text-xs text-surface hover:bg-hover"
           @dblclick="startRename"
-          >{{ nameParts.leaf }}</span
+          >{{ store.state.documentName }}</span
         >
       </div>
       <CloudDocumentStatusHost />

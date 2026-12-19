@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { tv } from 'tailwind-variants'
-import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { nameProblem } from '@/app/home/folders/names'
+import { isBlankName } from '@/app/home/folders'
 import AppInput from '@/components/ui/input/AppInput.vue'
 import moveTreeTheme from '@/theme/home/move-tree'
 
@@ -12,10 +12,17 @@ const moveTree = tv(moveTreeTheme)
 
 /**
  * The row where a new folder is named inside the one picked: Enter makes it, Escape leaves it. A
- * blank name, or one that holds the folder separator, is refused with the reason under the field.
- * It starts empty each time it is shown.
+ * blank name is refused, and the server's refusal, such as a name a folder beside it has, is told,
+ * each with the reason under the field and the name left to correct. It starts empty each time it
+ * is shown.
  */
-const emit = defineEmits<{ create: [name: string]; cancel: [] }>()
+const { error = null, pending = false } = defineProps<{
+  /** Why the server refused the name last asked, until the name changes. */
+  error?: string | null
+  /** The server is making the folder. */
+  pending?: boolean
+}>()
+const emit = defineEmits<{ create: [name: string]; edit: []; cancel: [] }>()
 
 const t = useMessages('cloud/editor')
 const ui = moveTree()
@@ -24,17 +31,27 @@ const name = ref('')
 const attempted = ref(false)
 const errorID = useId()
 const message = computed(() => {
-  const problem = nameProblem(name.value)
-  if (problem === 'separator') return t.value.nameHasSeparator
-  return problem === 'empty' && attempted.value ? t.value.nameRequired : null
+  if (error) return error
+  return isBlankName(name.value) && attempted.value ? t.value.nameRequired : null
 })
 
 // Late-mounted content does not take the `autofocus` attribute.
 onMounted(() => input.value?.focus())
+// A refused name is corrected in place, so the field takes the focus back once it is free again.
+watch(
+  () => pending,
+  async (now) => {
+    if (now) return
+    await nextTick()
+    input.value?.focus()
+  }
+)
+// Changing the name takes back what the server said of the last one.
+watch(name, () => emit('edit'))
 
 function submit() {
   attempted.value = true
-  if (nameProblem(name.value) === null) emit('create', name.value.trim())
+  if (!isBlankName(name.value) && !pending) emit('create', name.value.trim())
 }
 </script>
 
@@ -48,6 +65,7 @@ function submit() {
         size="xs"
         :aria-label="t.moveFolderName"
         :placeholder="t.moveFolderName"
+        :disabled="pending"
         :state="message ? 'invalid' : 'idle'"
         :aria-invalid="message ? true : undefined"
         :aria-describedby="message ? errorID : undefined"

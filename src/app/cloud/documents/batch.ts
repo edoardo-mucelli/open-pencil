@@ -1,7 +1,3 @@
-import { splitFolderName } from '@open-pencil/cloud/contract'
-
-import { movedDocumentName, movedFolderName } from '@/app/home/folders/names'
-
 /** A document a batch works on: what it is called now, as the server has it. */
 export interface BatchSubject {
   id: string
@@ -47,51 +43,4 @@ export async function runBatch<Failure>(
     else outcome.failed.push({ ...subject, failure })
   }
   return outcome
-}
-
-/** A document that moves, with the name it takes at its destination. */
-export interface PlannedMove extends BatchSubject {
-  /** The whole name it has afterwards, its folders included. */
-  to: string
-}
-
-/**
- * The documents that move into the folder `path` of a workspace, each keeping its own label. Those
- * already there, in the same workspace and folder, are left out as `skipped`, since moving them
- * would change nothing.
- */
-export function planDocumentMoves(
-  documents: readonly BatchSubject[],
-  path: readonly string[],
-  sameWorkspace: boolean
-): { moves: PlannedMove[]; skipped: BatchSubject[] } {
-  const moves: PlannedMove[] = []
-  const skipped: BatchSubject[] = []
-  for (const document of documents) {
-    const to = movedDocumentName(document.name, path)
-    if (sameWorkspace && to === document.name) skipped.push(document)
-    else moves.push({ ...document, to })
-  }
-  return { moves, skipped }
-}
-
-/**
- * The documents of the folder `folder` that move one by one when the folder goes into the folder
- * `to` of another workspace, each with the name that keeps the structure under the folder.
- * Documents that are not under it are left out.
- */
-export function planFolderMoves(
-  documents: readonly BatchSubject[],
-  folder: readonly string[],
-  to: readonly string[]
-): PlannedMove[] {
-  return documents.flatMap((document) => {
-    const name = movedFolderName(document.name, folder, to)
-    return name === null ? [] : [{ ...document, to: name }]
-  })
-}
-
-/** The label of a document as its card shows it. */
-export function documentLabel(name: string): string {
-  return splitFolderName(name).leaf || name
 }

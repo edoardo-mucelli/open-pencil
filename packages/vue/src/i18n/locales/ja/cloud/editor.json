@@ -103,6 +103,9 @@
   "moveNotMovable": "ライブラリとして公開中、コミュニティギャラリーに掲載中、またはアップロード中のあいだは移動できません。公開を取り消すか、完了を待ってからもう一度お試しください。",
   "moveForbidden": "ドキュメントを移動できるのは、その所有者かワークスペースの管理者だけです。",
   "moveQuota": "移動先ワークスペースの所有者のストレージに空きがありません。空き容量を確保するか、別のワークスペースを選んでください。",
+  "moveFolderNotMovable": "このフォルダ内のファイルが、いまは移動できません。ライブラリとして公開中、コミュニティギャラリーに掲載中、アップロード中、または移動する権限がありません。何も移動されませんでした。",
+  "moveNameTaken": "移動先に同じ名前のフォルダがすでにあります。どちらかの名前を変更してから、もう一度お試しください。",
+  "moveInvalid": "フォルダは、それ自身やその中のフォルダ、または現在の場所には移動できません。",
   "moveFailed": "サーバーがドキュメントを移動できませんでした。しばらくしてからもう一度お試しください。",
   "moved": "「{name}」を {workspace} に移動しました。",
   "movedToFolder": "「{name}」を {workspace} の {folder} に移動しました。",
@@ -111,12 +114,8 @@
   },
   "moveFolderHeading": "フォルダ「{name}」を移動",
   "moveFolderDescription": "フォルダ内のドキュメントは、バージョン履歴、コメント、共有を保持します。別のワークスペースに移動した場合、ゴミ箱内のドキュメントは元の場所に残ります。",
-  "moveProgress": "{total} 件中 {current} 件を移動中…",
   "moveBlocked": "利用できません",
   "moveFolderFailedHeading": "フォルダを移動できませんでした",
-  "moveManyFailedHeading": {
-    "many": "{count} 件のファイルを移動できませんでした"
-  },
   "batchPartialDescription": "それ以外は移動されました。閉じると移動先で確認できます。一覧のファイルはもう一度お試しください。",
   "movedMany": {
     "many": "{count} 件のファイルを移動しました。"
@@ -150,7 +149,6 @@
   },
   "batchTrashFailed": "このデバイスでは記録できませんでした。もう一度お試しください。",
   "nameRequired": "名前を入力してください。",
-  "nameHasSeparator": "名前に「 / 」を含めることはできません。",
   "folderNameLabel": "名前",
   "renameDocumentHeading": "「{name}」の名前を変更",
   "renameFolderHeading": "フォルダ「{name}」の名前を変更",
@@ -160,8 +158,9 @@
   "newFolderAction": "作成",
   "organizeFailedHeading": "変更できませんでした",
   "organizeForbidden": "変更できるのは、ドキュメントの所有者かワークスペースの管理者だけです。",
-  "organizeTooLong": "上位のフォルダを含めると名前が長すぎます。短い名前にしてください。",
+  "organizeTooLong": "名前が長すぎます。もっと短い名前にしてください。",
   "organizeNotTrashable": "削除できないドキュメントがフォルダに含まれているため、どれもゴミ箱に移動されませんでした。",
+  "organizeNameTaken": "同じ名前のフォルダがすでにあります。別の名前にしてください。",
   "organizeFailed": "サーバーが変更を反映できませんでした。しばらくしてからもう一度お試しください。",
   "trashFolderHeading": "「{name}」をゴミ箱に移動しますか？",
   "trashFolderDescription": {

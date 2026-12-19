@@ -118,6 +118,9 @@
   "moveNotMovable": "Ele não pode ser movido enquanto estiver publicado como biblioteca, listado na galeria da comunidade ou ainda sendo enviado. Cancele a publicação ou aguarde e tente novamente.",
   "moveForbidden": "Somente o proprietário do documento ou um administrador do espaço de trabalho pode movê-lo.",
   "moveQuota": "O proprietário do espaço de trabalho de destino ficou sem armazenamento. Libere espaço ou escolha outro espaço de trabalho.",
+  "moveFolderNotMovable": "Um arquivo desta pasta não pode ser movido agora: ele está publicado como biblioteca, listado na galeria da comunidade, sendo enviado ou você não tem permissão para movê-lo. Nada foi movido.",
+  "moveNameTaken": "Já existe uma pasta com o mesmo nome no destino. Renomeie uma delas e tente novamente.",
+  "moveInvalid": "Uma pasta não pode ser movida para dentro de si mesma, de uma pasta dentro dela ou para onde já está.",
   "moveFailed": "O servidor não moveu o documento. Tente novamente em instantes.",
   "moved": "“{name}” foi movido para {workspace}.",
   "movedToFolder": "“{name}” foi movido para {folder} em {workspace}.",
@@ -127,13 +130,8 @@
   },
   "moveFolderHeading": "Mover a pasta “{name}”",
   "moveFolderDescription": "Os documentos dentro dela mantêm o histórico de versões, os comentários e os compartilhamentos. Os documentos na lixeira ficam onde estão se a pasta for para outro espaço de trabalho.",
-  "moveProgress": "Movendo {current} de {total}…",
   "moveBlocked": "Indisponível",
   "moveFolderFailedHeading": "Não foi possível mover a pasta",
-  "moveManyFailedHeading": {
-    "one": "Não foi possível mover {count} arquivo",
-    "many": "Não foi possível mover {count} arquivos"
-  },
   "batchPartialDescription": "Os outros foram movidos. Feche isto para vê-los onde estão, ou tente de novo com os listados.",
   "movedMany": {
     "one": "{count} arquivo movido.",
@@ -174,7 +172,6 @@
   },
   "batchTrashFailed": "Este dispositivo não conseguiu registrar. Tente de novo.",
   "nameRequired": "Digite um nome.",
-  "nameHasSeparator": "Um nome não pode conter “ / ”.",
   "folderNameLabel": "Nome",
   "renameDocumentHeading": "Renomear “{name}”",
   "renameFolderHeading": "Renomear a pasta “{name}”",
@@ -184,8 +181,9 @@
   "newFolderAction": "Criar",
   "organizeFailedHeading": "Não foi possível aplicar a alteração",
   "organizeForbidden": "Somente o proprietário do documento ou um administrador do espaço de trabalho pode alterá-lo.",
-  "organizeTooLong": "O nome fica longo demais ao contar as pastas que o contêm. Use um mais curto.",
+  "organizeTooLong": "O nome é muito longo. Use um mais curto.",
   "organizeNotTrashable": "A pasta contém um documento que você não pode excluir, então nenhum foi para a lixeira.",
+  "organizeNameTaken": "Já existe uma pasta com esse nome aqui. Use outro nome.",
   "organizeFailed": "O servidor não aplicou a alteração. Tente novamente em instantes.",
   "trashFolderHeading": "Mover “{name}” para a lixeira?",
   "trashFolderDescription": {

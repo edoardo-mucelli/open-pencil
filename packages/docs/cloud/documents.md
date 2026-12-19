@@ -86,7 +86,7 @@ A link to a server you've never used only names the server. Connect to it in **S
 
 1. On Home, open the workspace that holds the document.
 2. Click the document's **⋯** button, or right-click it, and choose **Move to…**.
-3. Search or open the tree, pick the workspace or folder to move it to, then click **Move here**. **New folder** makes a folder inside the one you last clicked, which exists once the document is in it.
+3. Search or open the tree, pick the workspace or folder to move it to, then click **Move here**. **New folder** makes a folder inside the one you last clicked, on the server at once, and picks it; a name a folder beside it already has is told in its row, which stays open for another name.
 
 The document leaves the workspace's list and shows in the new one. It keeps its address, version history, comments, and the people and links it's shared with, and its files count toward the new workspace's storage instead.
 

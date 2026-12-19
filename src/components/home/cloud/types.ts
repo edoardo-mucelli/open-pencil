@@ -36,6 +36,10 @@ export type CloudDocumentRow = {
   permission: 'edit' | 'view'
   /** The library the document is published as in its workspace. */
   libraryName?: string
+  /** The folder of its workspace it is in; none at the top. */
+  folderId?: string | null
+  /** The folders it is in as a path, such as `Doop / Archive`, for a flat list like a search. */
+  folderPath?: string
 }
 
 /** A document in Trash as Home lists it. */

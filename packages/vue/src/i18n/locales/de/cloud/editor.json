@@ -103,6 +103,9 @@
   "moveNotMovable": "Es lässt sich nicht verschieben, solange es als Bibliothek veröffentlicht, in der Community-Galerie gelistet oder noch im Upload ist. Hebe die Veröffentlichung auf oder warte, dann versuche es erneut.",
   "moveForbidden": "Nur der Eigentümer des Dokuments oder ein Admin des Arbeitsbereichs kann es verschieben.",
   "moveQuota": "Der Eigentümer des Ziel-Arbeitsbereichs hat keinen Speicherplatz mehr. Gib Speicher frei oder wähle einen anderen Arbeitsbereich.",
+  "moveFolderNotMovable": "Eine Datei in diesem Ordner lässt sich gerade nicht verschieben: Sie ist als Bibliothek veröffentlicht, in der Community-Galerie gelistet, noch im Upload oder du darfst sie nicht verschieben. Es wurde nichts verschoben.",
+  "moveNameTaken": "Am Ziel gibt es bereits einen Ordner mit demselben Namen. Benenne einen von beiden um und versuche es erneut.",
+  "moveInvalid": "Ein Ordner lässt sich nicht in sich selbst, in einen Unterordner oder dorthin verschieben, wo er schon liegt.",
   "moveFailed": "Der Server hat das Dokument nicht verschoben. Versuche es gleich noch einmal.",
   "moved": "„{name}“ wurde nach {workspace} verschoben.",
   "movedToFolder": "„{name}“ wurde nach {folder} in {workspace} verschoben.",
@@ -112,13 +115,8 @@
   },
   "moveFolderHeading": "Ordner „{name}“ verschieben",
   "moveFolderDescription": "Die Dokumente darin behalten Versionsverlauf, Kommentare und Freigaben. Dokumente im Papierkorb bleiben zurück, wenn der Ordner in einen anderen Arbeitsbereich geht.",
-  "moveProgress": "{current} von {total} werden verschoben …",
   "moveBlocked": "Nicht verfügbar",
   "moveFolderFailedHeading": "Der Ordner konnte nicht verschoben werden",
-  "moveManyFailedHeading": {
-    "one": "{count} Datei konnte nicht verschoben werden",
-    "many": "{count} Dateien konnten nicht verschoben werden"
-  },
   "batchPartialDescription": "Die anderen wurden verschoben. Schließe dies, um sie am neuen Ort zu sehen, oder versuche es für die aufgeführten erneut.",
   "movedMany": {
     "one": "{count} Datei verschoben.",
@@ -159,7 +157,6 @@
   },
   "batchTrashFailed": "Dieses Gerät konnte es nicht festhalten. Versuche es erneut.",
   "nameRequired": "Gib einen Namen ein.",
-  "nameHasSeparator": "Ein Name darf „ / “ nicht enthalten.",
   "folderNameLabel": "Name",
   "renameDocumentHeading": "„{name}“ umbenennen",
   "renameFolderHeading": "Ordner „{name}“ umbenennen",
@@ -169,8 +166,9 @@
   "newFolderAction": "Erstellen",
   "organizeFailedHeading": "Die Änderung ging nicht durch",
   "organizeForbidden": "Nur der Eigentümer des Dokuments oder ein Workspace-Admin kann es ändern.",
-  "organizeTooLong": "Der Name ist zu lang, wenn die Ordner darüber mitgezählt werden. Wähle einen kürzeren.",
+  "organizeTooLong": "Der Name ist zu lang. Wähle einen kürzeren.",
   "organizeNotTrashable": "Der Ordner enthält ein Dokument, das du nicht löschen kannst, daher ist keines im Papierkorb gelandet.",
+  "organizeNameTaken": "Hier gibt es bereits einen Ordner mit diesem Namen. Wähle einen anderen Namen.",
   "organizeFailed": "Der Server hat die Änderung nicht übernommen. Versuche es gleich noch einmal.",
   "trashFolderHeading": "„{name}“ in den Papierkorb verschieben?",
   "trashFolderDescription": {

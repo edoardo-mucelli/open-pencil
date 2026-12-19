@@ -12,8 +12,8 @@ import CloudSyncIcon from './CloudSyncIcon.vue'
 import type { CloudDocumentRow } from './types'
 
 /**
- * Cloud documents laid out as a grid of cards or a list, each under the name it goes by here: the
- * whole name, or the part a folder leaves.
+ * Cloud documents laid out as a grid of cards or a list, each under its name. A document that
+ * knows its folder path, as in a search, says it beside when it was edited.
  */
 const {
   entries,
@@ -63,8 +63,12 @@ const menu = (document: CloudDocumentRow, label: string) => {
     move: canMove ? files.value.moveDocument : undefined
   }
 }
-const metadata = (document: CloudDocumentRow) =>
-  document.editedBy ? `${document.editedAt} · ${document.editedBy}` : document.editedAt
+const metadata = (document: CloudDocumentRow) => {
+  const edited = document.editedBy
+    ? `${document.editedAt} · ${document.editedBy}`
+    : document.editedAt
+  return document.folderPath ? `${document.folderPath} · ${edited}` : edited
+}
 </script>
 
 <template>

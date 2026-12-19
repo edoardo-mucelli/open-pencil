@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { groupDocumentsByFolder } from '@/app/home/folders'
+import { buildFolderTree } from '@/app/home/folders'
 import {
   MAX_SELECTED_DOCUMENTS,
   pickCard,
@@ -105,22 +105,32 @@ describe('what is still listed', () => {
 })
 
 describe('the cards in the order they are drawn', () => {
-  const documents = [
-    { id: 'loose', name: 'Loose' },
-    { id: 'roadmap', name: 'Product / Roadmap' },
-    { id: 'summary', name: 'Product / Archive / Summary' },
-    { id: 'logo', name: 'Brand / Logo' }
+  const folders = [
+    { id: 'product', parentId: null, name: 'Product' },
+    { id: 'archive', parentId: 'product', name: 'Archive' },
+    { id: 'brand', parentId: null, name: 'Brand' },
+    { id: 'empty', parentId: null, name: 'Empty' }
   ]
-  const tree = groupDocumentsByFolder(documents, (document) => document.name, 'en')
+  const documents = [
+    { id: 'loose', name: 'Loose', folderId: null },
+    { id: 'roadmap', name: 'Roadmap', folderId: 'product' },
+    { id: 'summary', name: 'Summary', folderId: 'archive' },
+    { id: 'logo', name: 'Logo', folderId: 'brand' }
+  ]
+  const tree = buildFolderTree(documents, folders, {
+    nameOf: (document) => document.name,
+    folderOf: (document) => document.folderId,
+    locale: 'en'
+  })
   const ids = (open: string[]) =>
     visibleDocumentIDs(
       tree,
       (document) => document.id,
-      (path) => open.includes(path)
+      (folderId) => open.includes(folderId)
     )
 
   test('lists a folder’s subfolders before its documents, and loose documents last', () => {
-    expect(ids(['Brand', 'Product', 'Product / Archive'])).toEqual([
+    expect(ids(['brand', 'product', 'archive', 'empty'])).toEqual([
       'logo',
       'summary',
       'roadmap',
@@ -130,6 +140,25 @@ describe('the cards in the order they are drawn', () => {
 
   test('leaves out what a closed folder hides', () => {
     expect(ids([])).toEqual(['loose'])
-    expect(ids(['Product'])).toEqual(['roadmap', 'loose'])
+    expect(ids(['product'])).toEqual(['roadmap', 'loose'])
+  })
+
+  test('a folder is open by its ID, so renaming it keeps it open', () => {
+    const renamed = buildFolderTree(
+      documents,
+      folders.map((folder) => (folder.id === 'product' ? { ...folder, name: 'Products' } : folder)),
+      {
+        nameOf: (document) => document.name,
+        folderOf: (document) => document.folderId,
+        locale: 'en'
+      }
+    )
+    expect(
+      visibleDocumentIDs(
+        renamed,
+        (document) => document.id,
+        (folderId) => folderId === 'product'
+      )
+    ).toEqual(['roadmap', 'loose'])
   })
 })

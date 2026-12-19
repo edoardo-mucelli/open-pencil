@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { CloudAPIError } from '@open-pencil/cloud/client'
 import type { DocumentFolder, DocumentSummary } from '@open-pencil/cloud/contract'
 
+import { readWorkspaceFolders } from '@/app/cloud/documents/folders'
 import {
   MOVE_FAILURE_MESSAGES,
-  moveCloudDocument,
+  moveCloudDocuments,
   moveCloudFolder,
   moveDestinations,
   moveFailureOf,
-  readWorkspaceFolders,
   sharedLocation
 } from '@/app/cloud/documents/move'
 import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/storage/local-store'
@@ -23,17 +23,6 @@ const SERVER = 'official'
 /** A folder the server stores, its ID being its name in lower case. */
 function serverFolder(name: string, parentId: string | null = null): DocumentFolder {
   return { id: name.toLowerCase(), parentId, name, createdAt: '', updatedAt: '' }
-}
-
-/** A client whose workspaces each hold `folders`, and that makes the ones asked for. */
-function listing(folders: DocumentFolder[], made: string[] = []) {
-  return {
-    listFolders: async () => folders,
-    createFolder: async (workspaceId: string, name: string, parentId: string | null) => {
-      made.push(`${workspaceId}:${parentId ?? ''}/${name}`)
-      return serverFolder(name, parentId)
-    }
-  }
 }
 
 function workspace(
@@ -86,9 +75,15 @@ describe('why a move failed', () => {
 
   test('tells the server’s refusals apart', () => {
     expect(moveFailureOf(refusal(409, 'document_not_movable'))).toBe('not-movable')
+    expect(moveFailureOf(refusal(403, 'folder_not_movable'))).toBe('folder-not-movable')
+    expect(moveFailureOf(refusal(409, 'folder_name_taken'))).toBe('name-taken')
+    expect(moveFailureOf(refusal(409, 'folder_move_invalid'))).toBe('invalid-move')
     expect(moveFailureOf(refusal(409, 'storage_quota_exceeded'))).toBe('quota')
     expect(moveFailureOf(refusal(403, 'forbidden'))).toBe('forbidden')
-    expect(moveFailureOf(refusal(400, 'invalid_request'))).toBe('too-long')
+  })
+
+  test('a folder the person may not move is told apart from any other refusal of 403', () => {
+    expect(moveFailureOf(refusal(403, 'folder_not_movable'))).not.toBe('forbidden')
   })
 
   test('anything else is unavailable, a missing document included', () => {
@@ -99,17 +94,35 @@ describe('why a move failed', () => {
 
   test('every failure has a message', () => {
     expect(Object.keys(MOVE_FAILURE_MESSAGES).toSorted()).toEqual(
-      ['forbidden', 'not-movable', 'quota', 'too-long', 'unavailable'].toSorted()
+      [
+        'folder-not-movable',
+        'forbidden',
+        'invalid-move',
+        'name-taken',
+        'not-movable',
+        'quota',
+        'unavailable'
+      ].toSorted()
     )
   })
 })
 
-describe('moving a Cloud document', () => {
+describe('moving Cloud documents', () => {
   // The move reads nothing from the summary the server answers.
   const movedSummary = {} as DocumentSummary
   const from = { providerId: PROVIDER, profileId: SERVER, containerId: 'source' }
   const to = workspace('design', 'editor')
   let store: LocalCanvasStore
+
+  async function keep(id: string, name = 'Poster') {
+    await store.writeCanvas({
+      id,
+      ...from,
+      name,
+      figBytes: new Uint8Array([1]),
+      syncStatus: 'synced'
+    })
+  }
 
   beforeEach(() => {
     store = createMemoryLocalCanvasStore()
@@ -117,138 +130,158 @@ describe('moving a Cloud document', () => {
   })
   afterEach(() => resetLocalCanvasStoreForTests())
 
-  test('asks the server, then points this device’s copy at the new workspace', async () => {
-    await store.writeCanvas({
-      id: 'poster',
-      ...from,
-      name: 'Poster',
-      figBytes: new Uint8Array([1]),
-      syncStatus: 'synced'
-    })
+  test('one document goes to a folder of another workspace in one call, and its copy follows', async () => {
+    await keep('poster')
     const asked: [string, string, string | null][] = []
     const events: string[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId ?? ''))
-    const result = await moveCloudDocument({
+    const result = await moveCloudDocuments({
       client: {
-        ...listing([serverFolder('Archive')]),
         moveDocument: async (documentId, workspaceId, folderId) => {
           asked.push([documentId, workspaceId, folderId])
           return movedSummary
+        },
+        moveDocuments: async () => {
+          throw new Error('one document is not a batch')
         }
       },
-      documentId: 'poster',
+      documentIds: ['poster'],
       from,
       to,
-      name: 'Archive / Poster'
+      folderId: 'archive'
     })
     stop()
     expect(result).toEqual({ ok: true })
     expect(asked).toEqual([['poster', 'design', 'archive']])
     const copy = await store.getMeta('poster')
     expect(copy?.containerId).toBe('design')
-    // The server keeps the document's own name: the folder is its own field now.
+    // The document keeps its name: its folder is a field of its own.
     expect(copy?.name).toBe('Poster')
     expect(events).toEqual(['source', 'design'])
   })
 
   test('into another folder of its own workspace only its folder changes', async () => {
-    await store.writeCanvas({
-      id: 'poster',
-      ...from,
-      name: 'Poster',
-      figBytes: new Uint8Array([1]),
-      syncStatus: 'synced'
-    })
+    await keep('poster')
     const events: string[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId ?? ''))
-    const result = await moveCloudDocument({
-      client: { ...listing([serverFolder('Archive')]), moveDocument: async () => movedSummary },
-      documentId: 'poster',
+    const result = await moveCloudDocuments({
+      client: { moveDocument: async () => movedSummary, moveDocuments: async () => [] },
+      documentIds: ['poster'],
       from,
       to: workspace('source', 'editor'),
-      name: 'Archive / Poster'
+      folderId: 'archive'
     })
     stop()
     expect(result).toEqual({ ok: true })
-    const copy = await store.getMeta('poster')
-    expect(copy?.containerId).toBe('source')
-    expect(copy?.name).toBe('Poster')
+    expect((await store.getMeta('poster'))?.containerId).toBe('source')
     expect(events).toEqual(['source'])
   })
 
-  test('into a folder the server does not have yet, it is made first', async () => {
-    const made: string[] = []
+  test('to the top of a workspace is a move to no folder', async () => {
     const asked: (string | null)[] = []
-    const result = await moveCloudDocument({
+    await moveCloudDocuments({
       client: {
-        ...listing([serverFolder('Archive')], made),
-        moveDocument: async (_documentId, _workspaceId, folderId) => {
+        moveDocument: async (_id, _workspaceId, folderId) => {
           asked.push(folderId)
           return movedSummary
-        }
+        },
+        moveDocuments: async () => []
       },
-      documentId: 'poster',
+      documentIds: ['poster'],
       from,
       to,
-      name: 'Archive / 2026 / Poster'
+      folderId: null
+    })
+    expect(asked).toEqual([null])
+  })
+
+  test('several documents go in one call from their workspace, and every copy follows', async () => {
+    await keep('a', 'A')
+    await keep('b', 'B')
+    await keep('c', 'C')
+    const asked: [string, string[], string, string | null][] = []
+    const result = await moveCloudDocuments({
+      client: {
+        moveDocument: async () => {
+          throw new Error('several documents are one batch')
+        },
+        moveDocuments: async (fromWorkspaceId, documentIds, workspaceId, folderId) => {
+          asked.push([fromWorkspaceId, documentIds, workspaceId, folderId])
+          return []
+        }
+      },
+      documentIds: ['a', 'b'],
+      from,
+      to,
+      folderId: 'archive'
     })
     expect(result).toEqual({ ok: true })
-    expect(made).toEqual(['design:archive/2026'])
-    expect(asked).toEqual(['2026'])
+    expect(asked).toEqual([['source', ['a', 'b'], 'design', 'archive']])
+    expect((await store.getMeta('a'))?.containerId).toBe('design')
+    expect((await store.getMeta('b'))?.containerId).toBe('design')
+    expect((await store.getMeta('c'))?.containerId).toBe('source')
   })
 
-  test('a refused move leaves the copy where it was', async () => {
-    await store.writeCanvas({
-      id: 'poster',
-      ...from,
-      name: 'Poster',
-      figBytes: new Uint8Array([1]),
-      syncStatus: 'synced'
-    })
-    const result = await moveCloudDocument({
-      client: {
-        ...listing([]),
-        moveDocument: async () => {
-          throw new CloudAPIError('Forbidden', 403, 'forbidden')
-        }
+  test('a refused move leaves every copy where it was, and says why', async () => {
+    await keep('a')
+    await keep('b')
+    const refusing = (status: number, code: string) => ({
+      moveDocument: async (): Promise<DocumentSummary> => {
+        throw new CloudAPIError('refused', status, code)
       },
-      documentId: 'poster',
-      from,
-      to,
-      name: 'Poster'
+      moveDocuments: async (): Promise<DocumentSummary[]> => {
+        throw new CloudAPIError('refused', status, code)
+      }
     })
-    expect(result).toEqual({ ok: false, failure: 'forbidden' })
-    const copy = await store.getMeta('poster')
-    expect(copy?.containerId).toBe('source')
-    expect(copy?.name).toBe('Poster')
+    const attempt = (client: ReturnType<typeof refusing>, documentIds: string[]) =>
+      moveCloudDocuments({ client, documentIds, from, to, folderId: null })
+    expect(await attempt(refusing(403, 'forbidden'), ['a'])).toEqual({
+      ok: false,
+      failure: 'forbidden'
+    })
+    expect(await attempt(refusing(409, 'document_not_movable'), ['a', 'b'])).toEqual({
+      ok: false,
+      failure: 'not-movable'
+    })
+    expect((await store.getMeta('a'))?.containerId).toBe('source')
+    expect((await store.getMeta('b'))?.containerId).toBe('source')
   })
 
-  test('says why the server refused', async () => {
-    const result = await moveCloudDocument({
-      client: {
-        ...listing([]),
-        moveDocument: async () => {
-          throw new CloudAPIError('Not movable', 409, 'document_not_movable')
-        }
+  test('without a signed-in client, a workspace, or a document nothing is asked', async () => {
+    let asked = false
+    const client = {
+      moveDocument: async () => {
+        asked = true
+        return movedSummary
       },
-      documentId: 'poster',
-      from,
-      to,
-      name: 'Poster'
-    })
-    expect(result).toEqual({ ok: false, failure: 'not-movable' })
-  })
-
-  test('without a signed-in client nothing is asked', async () => {
+      moveDocuments: async () => {
+        asked = true
+        return []
+      }
+    }
+    const unavailable = { ok: false, failure: 'unavailable' }
     expect(
-      await moveCloudDocument({ client: null, documentId: 'poster', from, to, name: 'Poster' })
-    ).toEqual({ ok: false, failure: 'unavailable' })
+      await moveCloudDocuments({ client: null, documentIds: ['a'], from, to, folderId: null })
+    ).toEqual(unavailable)
+    expect(await moveCloudDocuments({ client, documentIds: [], from, to, folderId: null })).toEqual(
+      unavailable
+    )
+    expect(
+      await moveCloudDocuments({
+        client,
+        documentIds: ['a'],
+        from: { providerId: PROVIDER, profileId: SERVER },
+        to,
+        folderId: null
+      })
+    ).toEqual(unavailable)
+    expect(asked).toBe(false)
   })
 })
 
-describe('moving a Cloud folder within its workspace', () => {
+describe('moving a Cloud folder', () => {
   const location = { providerId: PROVIDER, profileId: SERVER, containerId: 'design' }
-  const elsewhere = { providerId: PROVIDER, profileId: SERVER, containerId: 'brand' }
+  const brand = workspace('brand', 'editor')
   let store: LocalCanvasStore
 
   async function keep(id: string, name: string, at = location) {
@@ -267,140 +300,169 @@ describe('moving a Cloud folder within its workspace', () => {
   })
   afterEach(() => resetLocalCanvasStoreForTests())
 
-  test('asks the server once, then gives this workspace’s copies the names it has', async () => {
-    await keep('a', 'Product / Roadmap')
-    await keep('b', 'Product / Archive / Summary')
-    await keep('c', 'Brand / Logo')
-    await keep('d', 'Product / Roadmap', elsewhere)
+  test('inside its workspace it asks the server once and renames nothing', async () => {
+    await keep('a', 'Roadmap')
+    await keep('b', 'Summary')
     const asked: [string, string, string | null][] = []
-    const product = serverFolder('Product')
     const result = await moveCloudFolder({
       client: {
-        ...listing([product, serverFolder('Archive', product.id), serverFolder('Brand')]),
         moveFolder: async (folderId, workspaceId, parentId) => {
           asked.push([folderId, workspaceId, parentId])
           return serverFolder('Archive', parentId)
         }
       },
-      location,
-      path: ['Product', 'Archive'],
-      to: ['Brand']
+      folderId: 'archive',
+      documentIds: ['a', 'b'],
+      from: location,
+      to: workspace('design', 'editor'),
+      parentId: 'brand'
     })
     expect(result).toEqual({ ok: true })
     expect(asked).toEqual([['archive', 'design', 'brand']])
-    expect((await store.getMeta('a'))?.name).toBe('Product / Roadmap')
-    expect((await store.getMeta('b'))?.name).toBe('Brand / Archive / Summary')
-    expect((await store.getMeta('c'))?.name).toBe('Brand / Logo')
-    expect((await store.getMeta('d'))?.name).toBe('Product / Roadmap')
+    expect((await store.getMeta('a'))?.name).toBe('Roadmap')
+    expect((await store.getMeta('b'))?.containerId).toBe('design')
+  })
+
+  test('into another workspace the copies of its documents follow, the others stay', async () => {
+    await keep('a', 'Roadmap')
+    await keep('b', 'Summary')
+    await keep('outside', 'Outside')
+    const events: string[] = []
+    const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId ?? ''))
+    const asked: [string, string, string | null][] = []
+    const result = await moveCloudFolder({
+      client: {
+        moveFolder: async (folderId, workspaceId, parentId) => {
+          asked.push([folderId, workspaceId, parentId])
+          return serverFolder('Archive', parentId)
+        }
+      },
+      folderId: 'archive',
+      documentIds: ['a', 'b'],
+      from: location,
+      to: brand,
+      parentId: null
+    })
+    stop()
+    expect(result).toEqual({ ok: true })
+    expect(asked).toEqual([['archive', 'brand', null]])
+    expect((await store.getMeta('a'))?.containerId).toBe('brand')
+    expect((await store.getMeta('b'))?.containerId).toBe('brand')
+    expect((await store.getMeta('outside'))?.containerId).toBe('design')
+    expect(events).toEqual(['design', 'brand'])
   })
 
   test('a refusal leaves the copies as they were, and says why', async () => {
-    await keep('a', 'Product / Roadmap')
+    await keep('a', 'Roadmap')
     const refusing = (status: number, code: string) => ({
-      ...listing([serverFolder('Product'), serverFolder('Brand')]),
       moveFolder: async (): Promise<DocumentFolder> => {
         throw new CloudAPIError('refused', status, code)
       }
     })
-    expect(
-      await moveCloudFolder({
-        client: refusing(409, 'folder_name_taken'),
-        location,
-        path: ['Product'],
-        to: ['Brand']
+    const attempt = (client: ReturnType<typeof refusing>) =>
+      moveCloudFolder({
+        client,
+        folderId: 'archive',
+        documentIds: ['a'],
+        from: location,
+        to: brand,
+        parentId: null
       })
-    ).toEqual({ ok: false, failure: 'unavailable' })
-    expect(
-      await moveCloudFolder({
-        client: refusing(403, 'forbidden'),
-        location,
-        path: ['Product'],
-        to: ['Brand']
-      })
-    ).toEqual({ ok: false, failure: 'forbidden' })
-    expect((await store.getMeta('a'))?.name).toBe('Product / Roadmap')
+    expect(await attempt(refusing(409, 'folder_name_taken'))).toEqual({
+      ok: false,
+      failure: 'name-taken'
+    })
+    expect(await attempt(refusing(409, 'folder_move_invalid'))).toEqual({
+      ok: false,
+      failure: 'invalid-move'
+    })
+    expect(await attempt(refusing(403, 'folder_not_movable'))).toEqual({
+      ok: false,
+      failure: 'folder-not-movable'
+    })
+    expect(await attempt(refusing(403, 'forbidden'))).toEqual({
+      ok: false,
+      failure: 'forbidden'
+    })
+    expect((await store.getMeta('a'))?.containerId).toBe('design')
   })
 
-  test('without a signed-in client, a workspace, or the folder nothing is asked', async () => {
+  test('without a signed-in client or a workspace nothing is asked', async () => {
     let asked = false
-    const made: string[] = []
     const client = {
-      ...listing([serverFolder('A')], made),
       moveFolder: async () => {
         asked = true
         return serverFolder('A')
       }
     }
-    expect(await moveCloudFolder({ client: null, location, path: ['A'], to: [] })).toEqual({
+    const input = {
+      folderId: 'a',
+      documentIds: [],
+      from: location,
+      to: brand,
+      parentId: null
+    }
+    expect(await moveCloudFolder({ ...input, client: null })).toEqual({
       ok: false,
       failure: 'unavailable'
     })
     expect(
       await moveCloudFolder({
+        ...input,
         client,
-        location: { providerId: PROVIDER, profileId: SERVER },
-        path: ['A'],
-        to: []
+        to: { ...brand, location: { providerId: PROVIDER, profileId: SERVER } }
       })
     ).toEqual({ ok: false, failure: 'unavailable' })
-    expect(await moveCloudFolder({ client, location, path: ['B'], to: ['C'] })).toEqual({
-      ok: false,
-      failure: 'unavailable'
-    })
     expect(asked).toBe(false)
-    expect(made).toEqual([])
   })
 })
 
 describe('where documents are now', () => {
   test('is the place they share, which the dialog marks', () => {
-    expect(
-      sharedLocation('ws', [
-        { id: '1', name: 'Product / Roadmap' },
-        { id: '2', name: 'Product / Summary' }
-      ])
-    ).toEqual({ key: 'ws', path: ['Product'] })
-    expect(sharedLocation('ws', [{ id: '1', name: 'Loose' }])).toEqual({ key: 'ws', path: [] })
+    expect(sharedLocation('ws', [{ folderId: 'product' }, { folderId: 'product' }])).toEqual({
+      key: 'ws',
+      folderId: 'product'
+    })
+    expect(sharedLocation('ws', [{ folderId: null }])).toEqual({ key: 'ws', folderId: null })
   })
 
   test('is none when they are in several places, or there are none', () => {
-    expect(
-      sharedLocation('ws', [
-        { id: '1', name: 'Product / Roadmap' },
-        { id: '2', name: 'Brand / Logo' }
-      ])
-    ).toBeNull()
-    expect(
-      sharedLocation('ws', [
-        { id: '1', name: 'Product / Roadmap' },
-        { id: '2', name: 'Loose' }
-      ])
-    ).toBeNull()
+    expect(sharedLocation('ws', [{ folderId: 'product' }, { folderId: 'brand' }])).toBeNull()
+    expect(sharedLocation('ws', [{ folderId: 'product' }, { folderId: null }])).toBeNull()
     expect(sharedLocation('ws', [])).toBeNull()
   })
 })
 
 describe('reading a workspace’s folders for the move dialog', () => {
-  test('takes the names of its documents', async () => {
+  test('takes the folders the server lists, with where each sits', async () => {
     const listing = await readWorkspaceFolders(
       {
-        listDocuments: async (workspaceId) => {
+        listFolders: async (workspaceId) => {
           expect(workspaceId).toBe('design')
-          return [{ name: 'Product / Roadmap' }, { name: 'Loose' }] as DocumentSummary[]
+          return [serverFolder('Product'), serverFolder('Archive', 'product')]
         }
       },
       'design'
     )
     expect(listing).toEqual({
       state: 'ready',
-      names: ['Product / Roadmap', 'Loose'],
-      empty: []
+      folders: [
+        { id: 'product', parentId: null, name: 'Product' },
+        { id: 'archive', parentId: 'product', name: 'Archive' }
+      ]
+    })
+  })
+
+  test('is ready with no folder for a workspace that has none', async () => {
+    expect(await readWorkspaceFolders({ listFolders: async () => [] }, 'design')).toEqual({
+      state: 'ready',
+      folders: []
     })
   })
 
   test('fails when the server cannot list, or no one is signed in', async () => {
     const refusing = {
-      listDocuments: async (): Promise<DocumentSummary[]> => {
+      listFolders: async (): Promise<DocumentFolder[]> => {
         throw new TypeError('Failed to fetch')
       }
     }

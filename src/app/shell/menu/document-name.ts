@@ -1,51 +1,39 @@
 import { computed } from 'vue'
 
-import {
-  FOLDER_SEPARATOR,
-  containsFolderSeparator,
-  splitFolderName
-} from '@open-pencil/cloud/contract'
 import { useInlineRename } from '@open-pencil/vue/editor/inline-rename'
 
 import type { EditorStore } from '@/app/editor/active-store'
-import { nameWithLeaf } from '@/app/home/folders/names'
 
 const DOCUMENT_NAME_ID = 'document-name'
 
+/** What separates the folders of a title; the folders themselves are named as they are. */
+const TRAIL_SEPARATOR = ' / '
+
 /**
- * A document's name as its title shows it: the folders it is in as `Product / Archive /`, which
- * stay as they are, and the label after them, which is what a rename changes. A name without
- * folders is all label.
+ * The folders a document is in as its title shows them, muted, above its name: `Product / Archive /`.
+ * A document at the top of its workspace has none.
  */
-export function documentNameParts(name: string): { folders: string; leaf: string } {
-  const { path, leaf } = splitFolderName(name)
-  if (path.length === 0 || leaf === '') return { folders: '', leaf: name }
-  return { folders: `${path.join(FOLDER_SEPARATOR)} /`, leaf }
+export function folderTrailLabel(folders: readonly string[]): string {
+  return folders.length === 0 ? '' : `${folders.join(TRAIL_SEPARATOR)} /`
 }
 
 /**
- * Renaming the open document from its title. Only the label is edited: the folders stay, so a
- * document in a folder is still in it after. A label that holds the folder separator would make
- * more folders, so `refused` hears of it and the name is left as it was.
+ * Renaming the open document from its title. A document's name is only its name, whatever
+ * characters it holds; the folders it is in are shown beside it and are not part of what is edited.
  */
-export function useDocumentNameRename(store: EditorStore, options: { refused: () => void }) {
+export function useDocumentNameRename(store: EditorStore) {
   const rename = useInlineRename<'document-name'>((_id, label) => {
-    if (containsFolderSeparator(label)) {
-      options.refused()
-      return
-    }
-    store.renameDocument(nameWithLeaf(store.state.documentName, label))
+    store.renameDocument(label)
   })
   const editingName = computed(() => rename.editingId.value === DOCUMENT_NAME_ID)
-  const nameParts = computed(() => documentNameParts(store.state.documentName))
 
   function startRename() {
-    rename.start(DOCUMENT_NAME_ID, nameParts.value.leaf)
+    rename.start(DOCUMENT_NAME_ID, store.state.documentName)
   }
 
   function commitRename(e: Event) {
     rename.commit(DOCUMENT_NAME_ID, e)
   }
 
-  return { rename, editingName, nameParts, startRename, commitRename }
+  return { rename, editingName, startRename, commitRename }
 }

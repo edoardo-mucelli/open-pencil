@@ -1,4 +1,4 @@
-import type { FolderEntry, FolderTree, DocumentFolder } from '@/app/home/folders'
+import type { FolderEntry, FolderNode, FolderTree } from '@/app/home/folders'
 
 /** The most documents Home lets a person select at once, as many as a Cloud move or Trash handles. */
 export const MAX_SELECTED_DOCUMENTS = 100
@@ -95,10 +95,10 @@ export function pruneSelected(selected: readonly string[], listed: readonly stri
 export function visibleDocumentIDs<T>(
   tree: FolderTree<T>,
   idOf: (item: T) => string,
-  isOpen: (folderPath: string) => boolean
+  isOpen: (folderId: string) => boolean
 ): string[] {
   const entries = (list: readonly FolderEntry<T>[]) => list.map((entry) => idOf(entry.item))
-  const inFolder = (folder: DocumentFolder<T>): string[] =>
-    isOpen(folder.path) ? [...folder.folders.flatMap(inFolder), ...entries(folder.documents)] : []
+  const inFolder = (folder: FolderNode<T>): string[] =>
+    isOpen(folder.id) ? [...folder.folders.flatMap(inFolder), ...entries(folder.documents)] : []
   return [...tree.folders.flatMap(inFolder), ...entries(tree.documents)]
 }

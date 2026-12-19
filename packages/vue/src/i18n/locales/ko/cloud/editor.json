@@ -118,6 +118,9 @@
   "moveNotMovable": "라이브러리로 게시되어 있거나, 커뮤니티 갤러리에 등록되어 있거나, 업로드 중일 때는 이동할 수 없습니다. 게시를 취소하거나 기다린 뒤 다시 시도하세요.",
   "moveForbidden": "문서의 소유자 또는 워크스페이스 관리자만 이동할 수 있습니다.",
   "moveQuota": "대상 워크스페이스 소유자의 저장 공간이 모두 찼습니다. 공간을 확보하거나 다른 워크스페이스를 선택하세요.",
+  "moveFolderNotMovable": "이 폴더의 파일을 지금은 이동할 수 없습니다. 라이브러리로 게시되어 있거나, 커뮤니티 갤러리에 등록되어 있거나, 업로드 중이거나, 이동할 권한이 없습니다. 아무것도 이동되지 않았습니다.",
+  "moveNameTaken": "대상에 같은 이름의 폴더가 이미 있습니다. 둘 중 하나의 이름을 바꾼 뒤 다시 시도하세요.",
+  "moveInvalid": "폴더는 자기 자신이나 그 안의 폴더, 또는 이미 있는 위치로 이동할 수 없습니다.",
   "moveFailed": "서버가 문서를 이동하지 못했습니다. 잠시 후 다시 시도하세요.",
   "moved": "“{name}”을(를) {workspace}(으)로 이동했습니다.",
   "movedToFolder": "“{name}”을(를) {workspace}의 {folder}(으)로 이동했습니다.",
@@ -126,12 +129,8 @@
   },
   "moveFolderHeading": "“{name}” 폴더 이동",
   "moveFolderDescription": "폴더 안의 문서는 버전 기록, 댓글, 공유 설정을 그대로 유지합니다. 다른 워크스페이스로 옮기면 휴지통에 있는 문서는 그대로 남습니다.",
-  "moveProgress": "{total}개 중 {current}개 이동 중…",
   "moveBlocked": "사용할 수 없음",
   "moveFolderFailedHeading": "폴더를 이동하지 못했습니다",
-  "moveManyFailedHeading": {
-    "many": "파일 {count}개를 이동하지 못했습니다"
-  },
   "batchPartialDescription": "나머지는 이동했습니다. 창을 닫으면 새 위치에서 확인할 수 있고, 목록의 파일은 다시 시도할 수 있습니다.",
   "movedMany": {
     "many": "파일 {count}개를 이동했습니다."
@@ -165,7 +164,6 @@
   },
   "batchTrashFailed": "이 기기에서 기록하지 못했습니다. 다시 시도하세요.",
   "nameRequired": "이름을 입력하세요.",
-  "nameHasSeparator": "이름에는 “ / ”를 넣을 수 없습니다.",
   "folderNameLabel": "이름",
   "renameDocumentHeading": "“{name}” 이름 변경",
   "renameFolderHeading": "“{name}” 폴더 이름 변경",
@@ -175,8 +173,9 @@
   "newFolderAction": "만들기",
   "organizeFailedHeading": "변경하지 못했습니다",
   "organizeForbidden": "문서의 소유자 또는 워크스페이스 관리자만 변경할 수 있습니다.",
-  "organizeTooLong": "상위 폴더까지 포함하면 이름이 너무 깁니다. 더 짧은 이름을 사용하세요.",
+  "organizeTooLong": "이름이 너무 깁니다. 더 짧은 이름을 사용하세요.",
   "organizeNotTrashable": "삭제할 수 없는 문서가 폴더에 있어 어떤 문서도 휴지통으로 이동하지 않았습니다.",
+  "organizeNameTaken": "같은 이름의 폴더가 이미 있습니다. 다른 이름을 사용하세요.",
   "organizeFailed": "서버가 변경을 적용하지 못했습니다. 잠시 후 다시 시도하세요.",
   "trashFolderHeading": "“{name}”을(를) 휴지통으로 이동할까요?",
   "trashFolderDescription": {

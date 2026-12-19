@@ -1,25 +1,25 @@
 import { ref, shallowRef } from 'vue'
 
 import { CloudAPIError, type CloudAPIClient } from '@open-pencil/cloud/client'
-import { splitFolderName } from '@open-pencil/cloud/contract'
+import type { DocumentFolder } from '@open-pencil/cloud/contract'
 
-import type { useEmptyFolders } from '@/app/home/empty-folders'
-import { nameProblem, nameWithLeaf, renamedFolderName } from '@/app/home/folders/names'
+import { isBlankName } from '@/app/home/folders'
 import { storageLocationOf, type StorageLocation } from '@/app/integrations/storage'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
 
-import { folderAtPath } from './folder-path'
+import { serverClient } from './client'
 import { followNames } from './follow'
-import { serverClient } from './move'
 
-/** Why a rename or a folder's move to Trash did not go through, in terms the dialog explains. */
+/** Why a rename, a new folder, or a folder's move to Trash did not go through, in terms the dialog explains. */
 export type OrganizeFailure =
   /** Only a document's owner or a workspace admin may change it. */
   | 'forbidden'
-  /** The name, with the folders above it, is longer than a document name may be. */
+  /** The name is longer than a document or folder name may be. */
   | 'too-long'
   /** The folder holds a document the person may not delete. */
   | 'not-trashable'
+  /** A folder beside it has that name already, whatever its case. */
+  | 'name-taken'
   | 'unavailable'
 
 export type OrganizeState =
@@ -32,12 +32,14 @@ export const ORGANIZE_FAILURE_MESSAGES = {
   forbidden: 'organizeForbidden',
   'too-long': 'organizeTooLong',
   'not-trashable': 'organizeNotTrashable',
+  'name-taken': 'organizeNameTaken',
   unavailable: 'organizeFailed'
 } as const satisfies Record<OrganizeFailure, string>
 
 export function organizeFailureOf(error: unknown): OrganizeFailure {
   if (!(error instanceof CloudAPIError)) return 'unavailable'
   if (error.code === 'folder_not_trashable') return 'not-trashable'
+  if (error.code === 'folder_name_taken') return 'name-taken'
   if (error.code === 'invalid_request') return 'too-long'
   if (error.status === 403) return 'forbidden'
   return 'unavailable'
@@ -45,7 +47,7 @@ export function organizeFailureOf(error: unknown): OrganizeFailure {
 
 type Outcome<T = object> = ({ ok: true } & T) | { ok: false; failure: OrganizeFailure }
 
-/** Renames a Cloud document, which may move it to another folder: its name starts with them. */
+/** Renames a Cloud document. A name is only its name: it never moves the document to a folder. */
 export async function renameCloudDocument(input: {
   client: Pick<CloudAPIClient, 'renameDocument'> | null
   documentId: string
@@ -63,39 +65,52 @@ export async function renameCloudDocument(input: {
   return { ok: true }
 }
 
-/** Renames the server's folder at `path`. */
-export async function renameCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'listFolders' | 'renameFolder'> | null
-  location: StorageLocation
-  path: string[]
+/** Makes a folder of the workspace `workspaceId`, inside `parentId` or at its top when null. */
+export async function createCloudFolder(input: {
+  client: Pick<CloudAPIClient, 'createFolder'> | null
+  workspaceId: string | undefined
+  parentId: string | null
   name: string
-}): Promise<Outcome> {
-  const { client, location, path, name } = input
-  const workspaceId = location.containerId
+}): Promise<Outcome<{ folder: DocumentFolder }>> {
+  const { client, workspaceId, parentId, name } = input
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
   try {
-    const folderId = await folderAtPath(client, workspaceId, path)
-    if (!folderId) return { ok: false, failure: 'unavailable' }
+    return { ok: true, folder: await client.createFolder(workspaceId, name, parentId) }
+  } catch (error) {
+    return { ok: false, failure: organizeFailureOf(error) }
+  }
+}
+
+/**
+ * Renames the server's folder `folderId`; what is inside keeps its names and its place. Home and
+ * the titles of open documents read the workspace again, since a title shows its folders.
+ */
+export async function renameCloudFolder(input: {
+  client: Pick<CloudAPIClient, 'renameFolder'> | null
+  location: StorageLocation
+  folderId: string
+  name: string
+}): Promise<Outcome> {
+  const { client, location, folderId, name } = input
+  if (!client) return { ok: false, failure: 'unavailable' }
+  try {
     await client.renameFolder(folderId, name)
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }
-  await followNames(location, (copy) => renamedFolderName(copy.name, path, name))
+  emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
   return { ok: true }
 }
 
-/** Puts the server's folder at `path` in Trash with every live document in it, or none. */
+/** Puts the server's folder `folderId` in Trash with every live document in it, or none. */
 export async function trashCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'listFolders' | 'trashFolder'> | null
+  client: Pick<CloudAPIClient, 'trashFolder'> | null
   location: StorageLocation
-  path: string[]
+  folderId: string
 }): Promise<Outcome<{ count: number }>> {
-  const { client, location, path } = input
-  const workspaceId = location.containerId
-  if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
+  const { client, location, folderId } = input
+  if (!client || !location.containerId) return { ok: false, failure: 'unavailable' }
   try {
-    const folderId = await folderAtPath(client, workspaceId, path)
-    if (!folderId) return { ok: false, failure: 'unavailable' }
     const count = await client.trashFolder(folderId)
     emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
     return { ok: true, count }
@@ -104,29 +119,29 @@ export async function trashCloudFolder(input: {
   }
 }
 
-/** What the name dialog is asked for: a document's new label, a folder's new name, or a new folder. */
+/**
+ * What the name dialog is asked for: a document's new name, a folder's new name, or a new folder
+ * inside `parent`, the workspace's top level when that is null.
+ */
 export type NameRequest =
   | { kind: 'document'; id: string; name: string }
-  | { kind: 'folder'; path: string[] }
-  | { kind: 'new-folder'; parent: string[] }
+  | { kind: 'folder'; id: string; name: string }
+  | { kind: 'new-folder'; parent: { id: string; name: string } | null }
 
-/** What a name dialog opens with: the label or folder name being changed, nothing for a new folder. */
+/** What a name dialog opens with: the name being changed, nothing for a new folder. */
 export function nameRequestValue(request: NameRequest): string {
-  if (request.kind === 'document') return splitFolderName(request.name).leaf || request.name
-  if (request.kind === 'folder') return request.path.at(-1) ?? ''
-  return ''
+  return request.kind === 'new-folder' ? '' : request.name
 }
 
 /**
  * Renaming documents and folders of a workspace, making folders, and moving a folder to Trash:
- * what each dialog was asked about and how the work stands. `changed` hears each finished change,
- * to list the workspace again; `trashed` says how many documents went to Trash. Folders with no
- * document are kept in `empty`, which follows renames and Trash too.
+ * what each dialog was asked about and how the work stands. Each is one call to the server.
+ * `changed` hears each finished change, to read the workspace again; `trashed` says how many
+ * documents went to Trash.
  */
 export function useCloudOrganize(options: {
   serverId: () => string
   workspace: () => StorageLocation
-  empty: Pick<ReturnType<typeof useEmptyFolders>, 'add' | 'rename' | 'drop'>
   changed: () => void
   trashed: (result: { count: number }) => void
 }) {
@@ -136,7 +151,7 @@ export function useCloudOrganize(options: {
   const nameState = ref<OrganizeState>({ kind: 'ready' })
   const trashOpen = ref(false)
   /** The folder asked about with the documents in it, kept while the dialog animates closed. */
-  const trashTarget = shallowRef<{ path: string[]; count: number } | null>(null)
+  const trashTarget = shallowRef<{ id: string; name: string; count: number } | null>(null)
   const trashState = ref<OrganizeState>({ kind: 'ready' })
   /** What the name dialog shows in its field, and whether it explains a blank name yet. */
   const nameInput = ref('')
@@ -150,7 +165,7 @@ export function useCloudOrganize(options: {
     nameOpen.value = true
   }
 
-  function requestTrash(folder: { path: string[]; count: number }) {
+  function requestTrash(folder: { id: string; name: string; count: number }) {
     trashTarget.value = folder
     trashState.value = { kind: 'ready' }
     trashOpen.value = true
@@ -166,44 +181,38 @@ export function useCloudOrganize(options: {
     trashOpen.value = value
   }
 
+  async function runName(request: NameRequest, name: string): Promise<Outcome> {
+    const client = serverClient(options.serverId())
+    const location = options.workspace()
+    if (request.kind === 'document') {
+      return renameCloudDocument({ client, documentId: request.id, location, name })
+    }
+    if (request.kind === 'folder') {
+      return renameCloudFolder({ client, location, folderId: request.id, name })
+    }
+    return createCloudFolder({
+      client,
+      workspaceId: location.containerId,
+      parentId: request.parent?.id ?? null,
+      name
+    })
+  }
+
   async function confirmName(typed: string) {
     const request = nameTarget.value
     const name = typed.trim()
-    if (!request || nameState.value.kind === 'working' || nameProblem(name)) return
-    if (name === nameRequestValue(request)) {
+    if (!request || nameState.value.kind === 'working' || isBlankName(name)) return
+    if (request.kind !== 'new-folder' && name === request.name) {
       // Nothing to change, so nothing is asked of the server.
       nameOpen.value = false
       return
     }
-    if (request.kind === 'new-folder') {
-      // Home lists folders from document names still: a new one is remembered here, and a move
-      // into it makes it on the server.
-      options.empty.add([...request.parent, name])
-      nameOpen.value = false
-      options.changed()
-      return
-    }
     nameState.value = { kind: 'working' }
-    const client = serverClient(options.serverId())
-    const result =
-      request.kind === 'document'
-        ? await renameCloudDocument({
-            client,
-            documentId: request.id,
-            location: options.workspace(),
-            name: nameWithLeaf(request.name, name)
-          })
-        : await renameCloudFolder({
-            client,
-            location: options.workspace(),
-            path: request.path,
-            name
-          })
+    const result = await runName(request, name)
     if (!result.ok) {
       nameState.value = { kind: 'error', failure: result.failure }
       return
     }
-    if (request.kind === 'folder') options.empty.rename(request.path, name)
     nameState.value = { kind: 'ready' }
     nameOpen.value = false
     options.changed()
@@ -216,13 +225,12 @@ export function useCloudOrganize(options: {
     const result = await trashCloudFolder({
       client: serverClient(options.serverId()),
       location: options.workspace(),
-      path: folder.path
+      folderId: folder.id
     })
     if (!result.ok) {
       trashState.value = { kind: 'error', failure: result.failure }
       return
     }
-    options.empty.drop(folder.path)
     trashState.value = { kind: 'ready' }
     trashOpen.value = false
     options.changed()

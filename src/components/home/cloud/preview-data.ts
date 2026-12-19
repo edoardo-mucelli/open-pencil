@@ -1,5 +1,7 @@
 import { svgDataURL } from '@open-pencil/scene-graph/images'
 
+import type { FolderRow } from '@/app/home/folders'
+
 import type { CloudDocumentRow } from './types'
 
 /** A stand-in canvas preview: a few frames on a page in one hue. */
@@ -78,19 +80,37 @@ export const previewDocuments: CloudDocumentRow[] = [
   }
 ]
 
-/** Files named after the folders they sit in, as a workspace with a few projects names them. */
+/** Folders a workspace with a few projects keeps on the server; the last two hold nothing yet. */
+export const previewFolders: FolderRow[] = [
+  { id: 'f-doop', parentId: null, name: 'Doop' },
+  { id: 'f-flash', parentId: 'f-doop', name: '0.2 Flashcards desktop' },
+  { id: 'f-archivio', parentId: 'f-doop', name: 'Archivio' },
+  { id: 'f-2025', parentId: 'f-archivio', name: '2025' },
+  { id: 'f-ricerca', parentId: 'f-2025', name: 'Ricerca' },
+  { id: 'f-prodotto', parentId: null, name: 'Prodotto' },
+  { id: 'f-sprint', parentId: 'f-prodotto', name: 'Sprint 12' },
+  { id: 'f-idee', parentId: null, name: 'Idee' }
+]
+
+/** The folders of `previewFolders` that hold a document, which a workspace lists without the empty ones. */
+export const occupiedPreviewFolders = previewFolders.filter(
+  (folder) => folder.id !== 'f-sprint' && folder.id !== 'f-idee'
+)
+
+/** Files sitting in the folders above, by `folderId`, and one at the top. */
 export const folderDocuments: CloudDocumentRow[] = [
-  ['Doop / 0.2 Flashcards desktop / 1 di 4', 220, 'Edited 2 hours ago', 'Ana'],
-  ['Doop / 0.2 Flashcards desktop / 2 di 4', 200, 'Edited 2 hours ago', 'Ana'],
-  ['Doop / 0.2 Flashcards desktop / 3 di 4', 180, 'Edited yesterday', 'You'],
-  ['Doop / 0.2 Flashcards desktop / 4 di 4', 160, 'Edited yesterday', 'You'],
-  ['Doop / Archivio / [OLD] Onboarding', 30, 'Edited last month', 'Ben'],
-  ['Doop / Archivio / 2025 / Ricerca / Interviste', 250, 'Edited last year', 'Chloe'],
-  ['Prodotto / Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
-  ['Loose document', 340, 'Edited last week', 'You']
-].map(([name, hue, editedAt, editedBy], index) => ({
+  ['f-flash', '1 di 4', 220, 'Edited 2 hours ago', 'Ana'],
+  ['f-flash', '2 di 4', 200, 'Edited 2 hours ago', 'Ana'],
+  ['f-flash', '3 di 4', 180, 'Edited yesterday', 'You'],
+  ['f-flash', '4 di 4', 160, 'Edited yesterday', 'You'],
+  ['f-archivio', '[OLD] Onboarding', 30, 'Edited last month', 'Ben'],
+  ['f-ricerca', 'Interviste', 250, 'Edited last year', 'Chloe'],
+  ['f-prodotto', 'Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
+  [null, 'Loose document', 340, 'Edited last week', 'You']
+].map(([folderId, name, hue, editedAt, editedBy], index) => ({
   id: `folder-${index}`,
   name: String(name),
+  folderId: folderId === null ? null : String(folderId),
   previewURL: preview(Number(hue)),
   editedAt: String(editedAt),
   editedBy: String(editedBy),

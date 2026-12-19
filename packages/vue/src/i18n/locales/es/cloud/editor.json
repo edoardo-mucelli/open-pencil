@@ -103,6 +103,9 @@
   "moveNotMovable": "No se puede mover mientras esté publicado como biblioteca, aparezca en la galería de la comunidad o se esté subiendo. Anula su publicación o espera, y vuelve a intentarlo.",
   "moveForbidden": "Solo el propietario del documento o un administrador del espacio de trabajo puede moverlo.",
   "moveQuota": "El propietario del espacio de trabajo de destino se ha quedado sin almacenamiento. Libera espacio o elige otro espacio de trabajo.",
+  "moveFolderNotMovable": "Un archivo de esta carpeta no se puede mover ahora: está publicado como biblioteca, aparece en la galería de la comunidad, se está subiendo o no tienes permiso para moverlo. No se movió nada.",
+  "moveNameTaken": "En el destino ya hay una carpeta con el mismo nombre. Cambia el nombre de una de las dos y vuelve a intentarlo.",
+  "moveInvalid": "Una carpeta no se puede mover dentro de sí misma, de una subcarpeta suya ni al lugar donde ya está.",
   "moveFailed": "El servidor no movió el documento. Inténtalo de nuevo en un momento.",
   "moved": "«{name}» se movió a {workspace}.",
   "movedToFolder": "«{name}» se movió a {folder} en {workspace}.",
@@ -112,13 +115,8 @@
   },
   "moveFolderHeading": "Mover la carpeta «{name}»",
   "moveFolderDescription": "Los documentos que contiene conservan su historial de versiones, comentarios y accesos compartidos. Los documentos de la papelera se quedan donde están si la carpeta pasa a otro espacio de trabajo.",
-  "moveProgress": "Moviendo {current} de {total}…",
   "moveBlocked": "No disponible",
   "moveFolderFailedHeading": "No se pudo mover la carpeta",
-  "moveManyFailedHeading": {
-    "one": "No se pudo mover {count} archivo",
-    "many": "No se pudieron mover {count} archivos"
-  },
   "batchPartialDescription": "Los demás se movieron. Cierra esto para verlos donde están, o vuelve a intentarlo con los de la lista.",
   "movedMany": {
     "one": "Se movió {count} archivo.",
@@ -159,7 +157,6 @@
   },
   "batchTrashFailed": "Este dispositivo no pudo registrarlo. Inténtalo de nuevo.",
   "nameRequired": "Escribe un nombre.",
-  "nameHasSeparator": "Un nombre no puede contener “ / ”.",
   "folderNameLabel": "Nombre",
   "renameDocumentHeading": "Cambiar el nombre de «{name}»",
   "renameFolderHeading": "Cambiar el nombre de la carpeta «{name}»",
@@ -169,8 +166,9 @@
   "newFolderAction": "Crear",
   "organizeFailedHeading": "No se pudo aplicar el cambio",
   "organizeForbidden": "Solo el propietario del documento o un administrador del espacio de trabajo puede cambiarlo.",
-  "organizeTooLong": "El nombre es demasiado largo al contar las carpetas que lo contienen. Usa uno más corto.",
+  "organizeTooLong": "El nombre es demasiado largo. Usa uno más corto.",
   "organizeNotTrashable": "La carpeta contiene un documento que no puedes eliminar, así que ninguno se movió a la papelera.",
+  "organizeNameTaken": "Aquí ya hay una carpeta con ese nombre. Usa otro nombre.",
   "organizeFailed": "El servidor no aplicó el cambio. Inténtalo de nuevo en un momento.",
   "trashFolderHeading": "¿Mover «{name}» a la papelera?",
   "trashFolderDescription": {

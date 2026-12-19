@@ -1,10 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 
 import { CloudAPIError, type CloudAPIClient } from '@open-pencil/cloud/client'
-import { splitFolderName } from '@open-pencil/cloud/contract'
 
-import { readEmptyFolders, type useEmptyFolders } from '@/app/home/empty-folders'
-import { movedFolderName } from '@/app/home/folders/names'
 import {
   isBlockedLocation,
   sameLocation,
@@ -21,55 +18,51 @@ import { getLocalCanvasStore } from '@/app/storage/local-store'
 import { canSaveTo, type SaveDestination } from '@/app/storage/save-to/model'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
 
-import { findCloudServer } from '../servers/store'
-import { cloudAPIClient, cloudConnection } from '../sessions/connection'
-import {
-  documentLabel,
-  planDocumentMoves,
-  planFolderMoves,
-  runBatch,
-  type BatchFailed,
-  type BatchProgress,
-  type BatchSubject
-} from './batch'
-import { ensureFolderAtPath, folderAtPath } from './folder-path'
-import { followNames } from './follow'
+import type { BatchSubject } from './batch'
+import { serverClient } from './client'
+import { readWorkspaceFolders } from './folders'
+import { createCloudFolder, type OrganizeFailure } from './organize'
 import { cloudServerDestinations } from './save'
 
 /** Why a move did not go through, in terms the dialog explains. */
 export type MoveFailure =
   /** Published as a library, in the middle of an upload, or in the community gallery. */
   | 'not-movable'
+  /** A document inside the folder is one of those, or one the person may not move. */
+  | 'folder-not-movable'
   /** Only the document's owner or a workspace admin may move it. */
   | 'forbidden'
   /** The target workspace's owner has no storage left. */
   | 'quota'
-  /** A name would be longer than a document name may be once the folders above it are counted. */
-  | 'too-long'
+  /** A folder of the same name is in the place the folder goes to. */
+  | 'name-taken'
+  /** The folder would go into itself or a folder inside it, or where it already is. */
+  | 'invalid-move'
   | 'unavailable'
 
 export type MoveState =
   | { kind: 'ready' }
-  /** `progress` says which of many documents the dialog is on. */
-  | { kind: 'moving'; progress?: BatchProgress }
+  | { kind: 'moving' }
   | { kind: 'error'; failure: MoveFailure }
-  /** Some of many documents did not move, which the dialog lists; the rest are where they were sent. */
-  | { kind: 'partial'; failed: BatchFailed<MoveFailure>[] }
 
 /** The message that says each failure, by its key in the Cloud editor's messages. */
 export const MOVE_FAILURE_MESSAGES = {
   'not-movable': 'moveNotMovable',
+  'folder-not-movable': 'moveFolderNotMovable',
   forbidden: 'moveForbidden',
   quota: 'moveQuota',
-  'too-long': 'organizeTooLong',
+  'name-taken': 'moveNameTaken',
+  'invalid-move': 'moveInvalid',
   unavailable: 'moveFailed'
 } as const satisfies Record<MoveFailure, string>
 
 export function moveFailureOf(error: unknown): MoveFailure {
   if (!(error instanceof CloudAPIError)) return 'unavailable'
   if (error.code === 'document_not_movable') return 'not-movable'
+  if (error.code === 'folder_not_movable') return 'folder-not-movable'
+  if (error.code === 'folder_name_taken') return 'name-taken'
+  if (error.code === 'folder_move_invalid') return 'invalid-move'
   if (error.code === 'storage_quota_exceeded') return 'quota'
-  if (error.code === 'invalid_request') return 'too-long'
   if (error.status === 403) return 'forbidden'
   return 'unavailable'
 }
@@ -87,119 +80,99 @@ export function moveDestinations(destinations: SaveDestination[]): SaveDestinati
 }
 
 /**
- * Points this device's copy of a moved document at its new workspace and name, so syncing finds
- * it there and does not send the old name back, and tells Home the workspaces changed. A copy that
- * cannot be updated is left as it was: the move itself is done.
+ * Points this device's copies of moved documents at their new workspace, so syncing finds them
+ * there, and tells Home the workspaces changed. A copy that cannot be updated is left as it was:
+ * the move itself is done. One document says which, so an open tab reads its title again.
  */
-async function followMove(
-  documentId: string,
+async function followMoved(
+  documentIds: readonly string[],
   from: StorageLocation,
-  to: StorageLocation,
-  name: string
+  to: StorageLocation
 ): Promise<void> {
   const sameWorkspace = sameStorageLocation(from, to)
-  try {
-    const store = getLocalCanvasStore()
-    const copy = await store.getMeta(documentId)
-    if (copy && sameStorageLocation(storageLocationOf(copy), from)) {
-      await store.updateMeta(documentId, {
-        name,
-        ...(sameWorkspace ? {} : { containerId: to.containerId })
-      })
+  if (!sameWorkspace) {
+    try {
+      const store = getLocalCanvasStore()
+      for (const documentId of documentIds) {
+        const copy = await store.getMeta(documentId)
+        if (copy && sameStorageLocation(storageLocationOf(copy), from)) {
+          await store.updateMeta(documentId, { containerId: to.containerId })
+        }
+      }
+    } catch (error) {
+      console.error('[Storage] Pointing a moved document’s copy at its workspace failed:', error)
     }
-  } catch (error) {
-    console.error('[Storage] Pointing a moved document’s copy at its workspace failed:', error)
+    for (const documentId of documentIds) {
+      forgetRecentStorageDocument({ ...storageLocationOf(from), documentId })
+    }
   }
-  if (!sameWorkspace) forgetRecentStorageDocument({ ...storageLocationOf(from), documentId })
+  const [only] = documentIds
+  const documentId = documentIds.length === 1 ? only : undefined
   emitStorageWorkspaceEvent({ ...storageLocationOf(from), documentId, kind: 'changed' })
   if (!sameWorkspace) {
     emitStorageWorkspaceEvent({ ...storageLocationOf(to), documentId, kind: 'changed' })
   }
 }
 
+type Outcome = { ok: true } | { ok: false; failure: MoveFailure }
+
 /**
- * Moves a Cloud document into the server's folder of a workspace that `name` spells, folders
- * first, keeping its history and shares; elsewhere the document leaves the workspace it was in.
- * Folders the server lacks there are made first. The server keeps the document's own name, the
- * last part of `name`.
+ * Moves documents of the workspace `from` into a folder of the workspace `to`, or its top level,
+ * in one call: all of them move or none, in the same workspace or another, keeping their history
+ * and shares. This device's copies follow.
  */
-export async function moveCloudDocument(input: {
-  client: Pick<CloudAPIClient, 'listFolders' | 'createFolder' | 'moveDocument'> | null
-  documentId: string
+export async function moveCloudDocuments(input: {
+  client: Pick<CloudAPIClient, 'moveDocument' | 'moveDocuments'> | null
+  documentIds: readonly string[]
   from: StorageLocation
   to: SaveDestination
-  name: string
-}): Promise<{ ok: true } | { ok: false; failure: MoveFailure }> {
-  const { client, documentId, from, to, name } = input
+  folderId: string | null
+}): Promise<Outcome> {
+  const { client, documentIds, from, to, folderId } = input
   const workspaceId = to.location.containerId
-  if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
-  const { path, leaf } = splitFolderName(name)
+  const [only] = documentIds
+  if (!client || !workspaceId || !from.containerId || only === undefined) {
+    return { ok: false, failure: 'unavailable' }
+  }
   try {
-    const folderId = await ensureFolderAtPath(client, workspaceId, path)
-    await client.moveDocument(documentId, workspaceId, folderId)
+    if (documentIds.length === 1) await client.moveDocument(only, workspaceId, folderId)
+    else await client.moveDocuments(from.containerId, [...documentIds], workspaceId, folderId)
   } catch (error) {
     return { ok: false, failure: moveFailureOf(error) }
   }
-  await followMove(documentId, from, to.location, leaf || name)
+  await followMoved(documentIds, from, to.location)
   return { ok: true }
 }
 
 /**
- * Moves the server's folder at `path` of a workspace into its folder at `to`, the top when empty
- * and made first when the server lacks it, in one call, and this device's copies follow.
+ * Moves the server's folder `folderId` into a folder of the workspace `to`, or its top level, in
+ * one call, with the folders and live documents inside it. `documentIds` are those documents,
+ * whose copies on this device follow when the workspace is another one.
  */
 export async function moveCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'listFolders' | 'createFolder' | 'moveFolder'> | null
-  location: StorageLocation
-  path: string[]
-  to: string[]
-}): Promise<{ ok: true } | { ok: false; failure: MoveFailure }> {
-  const { client, location, path, to } = input
-  const workspaceId = location.containerId
+  client: Pick<CloudAPIClient, 'moveFolder'> | null
+  folderId: string
+  documentIds: readonly string[]
+  from: StorageLocation
+  to: SaveDestination
+  parentId: string | null
+}): Promise<Outcome> {
+  const { client, folderId, documentIds, from, to, parentId } = input
+  const workspaceId = to.location.containerId
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
   try {
-    const folderId = await folderAtPath(client, workspaceId, path)
-    if (!folderId) return { ok: false, failure: 'unavailable' }
-    const parentId = await ensureFolderAtPath(client, workspaceId, to)
     await client.moveFolder(folderId, workspaceId, parentId)
   } catch (error) {
     return { ok: false, failure: moveFailureOf(error) }
   }
-  await followNames(location, (copy) => movedFolderName(copy.name, path, to))
+  await followMoved(documentIds, from, to.location)
   return { ok: true }
 }
 
-/** The signed-in client of a server, or null while the app cannot reach it as someone. */
-export function serverClient(serverId: string): CloudAPIClient | null {
-  const server = findCloudServer(serverId)
-  const discovery = server ? cloudConnection(serverId).discovery : null
-  return server && discovery ? cloudAPIClient(server, discovery) : null
-}
-
-/**
- * What a workspace's documents say about its folders, for the move dialog to draw: their names,
- * and the empty folders this browser remembers for it; failed when the server could not list them.
- */
-export async function readWorkspaceFolders(
-  client: Pick<CloudAPIClient, 'listDocuments'> | null,
-  workspaceId: string
-): Promise<FolderListing> {
-  if (!client) return { state: 'failed' }
-  try {
-    const documents = await client.listDocuments(workspaceId)
-    return {
-      state: 'ready',
-      names: documents.map((document) => document.name),
-      empty: readEmptyFolders(workspaceId)
-    }
-  } catch {
-    return { state: 'failed' }
-  }
-}
-
-/** Where the document with `name` is now, in the workspace of `key`. */
-export function currentLocation(key: string, name: string): MoveLocation {
-  return { key, path: splitFolderName(name).path }
+/** A document that may be moved, with the folder it is in now. */
+export interface MoveSubject extends BatchSubject {
+  /** The folder of its workspace it is in; null at the top. */
+  folderId: string | null
 }
 
 /**
@@ -208,21 +181,29 @@ export function currentLocation(key: string, name: string): MoveLocation {
  */
 export function sharedLocation(
   key: string,
-  documents: readonly BatchSubject[]
+  documents: readonly Pick<MoveSubject, 'folderId'>[]
 ): MoveLocation | null {
-  const [first, ...others] = documents.map((document) => currentLocation(key, document.name))
+  const [first, ...others] = documents.map((document) => ({ key, folderId: document.folderId }))
   if (!first) return null
   return others.every((place) => sameLocation(place, first)) ? first : null
 }
 
-/** What is asked to move: documents of the workspace, or a folder with the live documents in it. */
+/** What is asked to move: documents of the workspace, or a folder with what is inside it. */
 export type MoveRequest =
-  | { kind: 'documents'; documents: readonly BatchSubject[] }
-  | { kind: 'folder'; path: string[]; documents: readonly BatchSubject[] }
+  | { kind: 'documents'; documents: readonly MoveSubject[] }
+  | {
+      kind: 'folder'
+      id: string
+      name: string
+      /** The folder it is in now; null when it is at the top. */
+      parentId: string | null
+      /** The live documents inside it and its subfolders. */
+      documentIds: readonly string[]
+    }
 
 /** What a finished move tells its caller, to refresh the list and say where things went. */
 export interface MoveResult {
-  /** The documents that went one by one; none when a folder moved within its workspace. */
+  /** The documents that moved, which leave the selection; a folder's are the ones inside it. */
   ids: string[]
   subject: { kind: 'documents'; count: number; label: string } | { kind: 'folder'; name: string }
   /** The workspace they went to, by its name. */
@@ -231,26 +212,23 @@ export interface MoveResult {
   folder: string | null
 }
 
-/** Where a move goes: the place picked, its workspace, and whether that is the one it starts in. */
-interface Destination {
-  place: MoveLocation
-  chosen: SaveDestination
-  sameWorkspace: boolean
-}
+/** What making a folder in the move dialog came to: the place it is, or why it was refused. */
+export type CreateFolderOutcome =
+  | { ok: true; place: MoveLocation }
+  | { ok: false; failure: OrganizeFailure }
 
 /**
  * Moving into a folder of one of the server's workspaces, its own included: one document, several
- * of them, or a whole folder. What is asked about, what each workspace holds, where it may go, and
- * how the move stands. Workspaces are read when the dialog opens them. Many documents move one
- * after another, so the dialog shows where it is, and the ones that fail stay listed in it.
- * `moved` hears each finished move, to refresh what is listed and to say where things went, and
- * `empty` follows the folders this browser keeps for the workspace.
+ * of them, or a whole folder, each in one call that moves everything or nothing. What is asked
+ * about, what each workspace holds, where it may go, and how the move stands. Workspaces are read
+ * when the dialog opens them. `moved` hears each finished move, to refresh what is listed and to
+ * say where things went, and `created` a folder made in the dialog.
  */
 export function useCloudDocumentMove(options: {
   serverId: () => string
   workspace: () => StorageLocation
-  empty: Pick<ReturnType<typeof useEmptyFolders>, 'move' | 'drop'>
   moved: (result: MoveResult) => void
+  created: () => void
 }) {
   const open = ref(false)
   /** What is asked about, kept while the dialog animates closed. */
@@ -272,18 +250,23 @@ export function useCloudDocumentMove(options: {
     const key = ownKey.value
     if (!request || !key) return null
     return request.kind === 'folder'
-      ? { key, path: request.path.slice(0, -1) }
+      ? { key, folderId: request.parentId }
       : sharedLocation(key, request.documents)
   })
   /** The folder being moved, which it and what is inside it cannot be moved into. */
   const blocked = computed<MoveLocation | null>(() => {
     const request = target.value
     return request?.kind === 'folder' && ownKey.value
-      ? { key: ownKey.value, path: request.path }
+      ? { key: ownKey.value, folderId: request.id }
       : null
   })
   // Answers of an earlier asking never fill a later one.
   let asking = 0
+
+  const foldersOf = (key: string) => {
+    const listing = listings.value[key]
+    return listing?.state === 'ready' ? listing.folders : []
+  }
 
   /** Reads the workspace of `key`, once, when the dialog first needs it. */
   async function load(key: string) {
@@ -307,13 +290,18 @@ export function useCloudDocumentMove(options: {
   }
 
   /** Asks to move documents of the workspace, one or many. */
-  function requestDocuments(documents: readonly BatchSubject[]) {
+  function requestDocuments(documents: readonly MoveSubject[]) {
     ask({ kind: 'documents', documents })
   }
 
-  /** Asks to move the folder at `path`, with the live documents under it. */
-  function requestFolder(path: string[], documents: readonly BatchSubject[]) {
-    ask({ kind: 'folder', path, documents })
+  /** Asks to move a folder of the workspace, with the live documents inside it. */
+  function requestFolder(folder: {
+    id: string
+    name: string
+    parentId: string | null
+    documentIds: readonly string[]
+  }) {
+    ask({ kind: 'folder', ...folder })
   }
 
   /** A move in flight is not left, so its answer has a dialog to land in. */
@@ -322,105 +310,30 @@ export function useCloudDocumentMove(options: {
     open.value = value
   }
 
-  /** Closes the dialog and tells the caller what moved where. */
-  function finish(result: MoveResult) {
-    state.value = { kind: 'ready' }
-    open.value = false
-    options.moved(result)
-  }
-
-  /** Moves the folder to a folder of its own workspace, in one call. */
-  async function moveFolderHere(
-    request: Extract<MoveRequest, { kind: 'folder' }>,
-    { place, chosen }: Destination
-  ) {
-    const result = await moveCloudFolder({
-      client: serverClient(options.serverId()),
-      location: options.workspace(),
-      path: request.path,
-      to: place.path
-    })
-    if (!result.ok) {
-      state.value = { kind: 'error', failure: result.failure }
-      return
-    }
-    options.empty.move(request.path, place.path)
-    finish({
-      ids: [],
-      subject: { kind: 'folder', name: request.path.at(-1) ?? '' },
-      workspace: chosen.label,
-      folder: place.path.at(-1) ?? null
-    })
-  }
-
   /**
-   * Moves the documents of the request one after another, a folder's to another workspace with the
-   * names that keep its structure. The ones that fail stay in the request, so a new try is about
-   * them, and the dialog lists them.
+   * Makes a folder inside `parent`, a place of the dialog's tree, on the server at once, and adds
+   * it to what the dialog shows. The person picks it afterwards, as in a file browser.
    */
-  async function moveDocumentsOneByOne(request: MoveRequest, destination: Destination) {
-    const { place, chosen, sameWorkspace } = destination
-    const moves =
-      request.kind === 'folder'
-        ? planFolderMoves(request.documents, request.path, place.path)
-        : planDocumentMoves(request.documents, place.path, sameWorkspace).moves
-    const names = new Map(moves.map((move) => [move.id, move.to]))
-    const outcome = await runBatch<MoveFailure>(
-      moves,
-      async (subject) => {
-        const result = await moveCloudDocument({
-          client: serverClient(options.serverId()),
-          documentId: subject.id,
-          from: options.workspace(),
-          to: chosen,
-          name: names.get(subject.id) ?? subject.name
-        })
-        return result.ok ? null : result.failure
-      },
-      {
-        unexpected: 'unavailable',
-        progress: (progress) => {
-          if (progress.total > 1) state.value = { kind: 'moving', progress }
-        }
+  async function createFolder(parent: MoveLocation, name: string): Promise<CreateFolderOutcome> {
+    const workspaceId = destinations.value.find((entry) => entry.key === parent.key)?.location
+      .containerId
+    const result = await createCloudFolder({
+      client: serverClient(options.serverId()),
+      workspaceId,
+      parentId: parent.folderId,
+      name
+    })
+    if (!result.ok) return result
+    const { id, parentId } = result.folder
+    listings.value = {
+      ...listings.value,
+      [parent.key]: {
+        state: 'ready',
+        folders: [...foldersOf(parent.key), { id, parentId, name: result.folder.name }]
       }
-    )
-    const allMoved = outcome.failed.length === 0
-    const wholeFolder = request.kind === 'folder' && allMoved
-    if (outcome.done.length > 0 || wholeFolder) {
-      const [first] = outcome.done
-      const result: MoveResult = {
-        ids: outcome.done.map((subject) => subject.id),
-        // A folder that left some documents behind went in part only, which is told as documents.
-        subject:
-          request.kind === 'folder' && wholeFolder
-            ? { kind: 'folder', name: request.path.at(-1) ?? '' }
-            : {
-                kind: 'documents',
-                count: outcome.done.length,
-                label: documentLabel(first?.name ?? '')
-              },
-        workspace: chosen.label,
-        folder: place.path.at(-1) ?? null
-      }
-      options.moved(result)
     }
-    if (request.kind === 'folder' && allMoved) options.empty.drop(request.path)
-    const [lone] = outcome.failed
-    if (!lone) {
-      state.value = { kind: 'ready' }
-      open.value = false
-      return
-    }
-    // What failed is what a new try is about; the rest is where it was sent.
-    const failedIds = new Set(outcome.failed.map((failed) => failed.id))
-    target.value = {
-      ...request,
-      documents: request.documents.filter((document) => failedIds.has(document.id))
-    }
-    state.value =
-      moves.length === 1
-        ? { kind: 'error', failure: lone.failure }
-        : { kind: 'partial', failed: outcome.failed }
+    options.created()
+    return { ok: true, place: { key: parent.key, folderId: id } }
   }
 
   async function confirm() {
@@ -428,18 +341,45 @@ export function useCloudDocumentMove(options: {
     const place = selection.value
     const chosen = destinations.value.find((entry) => entry.key === place?.key)
     if (!request || !place || !chosen || state.value.kind === 'moving') return
-    if (sameLocation(place, current.value) || isBlockedLocation(place, blocked.value)) return
-    const destination: Destination = {
-      place,
-      chosen,
-      sameWorkspace: chosen.location.containerId === options.workspace().containerId
-    }
+    if (sameLocation(place, current.value)) return
+    if (isBlockedLocation(place, blocked.value, foldersOf(place.key))) return
     state.value = { kind: 'moving' }
-    if (request.kind === 'folder' && destination.sameWorkspace) {
-      await moveFolderHere(request, destination)
-    } else {
-      await moveDocumentsOneByOne(request, destination)
+    const from = options.workspace()
+    const client = serverClient(options.serverId())
+    const result =
+      request.kind === 'folder'
+        ? await moveCloudFolder({
+            client,
+            folderId: request.id,
+            documentIds: request.documentIds,
+            from,
+            to: chosen,
+            parentId: place.folderId
+          })
+        : await moveCloudDocuments({
+            client,
+            documentIds: request.documents.map((document) => document.id),
+            from,
+            to: chosen,
+            folderId: place.folderId
+          })
+    if (!result.ok) {
+      state.value = { kind: 'error', failure: result.failure }
+      return
     }
+    const [first] = request.kind === 'documents' ? request.documents : []
+    state.value = { kind: 'ready' }
+    open.value = false
+    options.moved({
+      ids:
+        request.kind === 'folder' ? [...request.documentIds] : request.documents.map((d) => d.id),
+      subject:
+        request.kind === 'folder'
+          ? { kind: 'folder', name: request.name }
+          : { kind: 'documents', count: request.documents.length, label: first?.name ?? '' },
+      workspace: chosen.label,
+      folder: foldersOf(place.key).find((folder) => folder.id === place.folderId)?.name ?? null
+    })
   }
 
   return {
@@ -452,9 +392,10 @@ export function useCloudDocumentMove(options: {
     current,
     blocked,
     state,
-    request: (document: BatchSubject) => requestDocuments([document]),
+    request: (document: MoveSubject) => requestDocuments([document]),
     requestDocuments,
     requestFolder,
+    createFolder,
     load,
     confirm
   }

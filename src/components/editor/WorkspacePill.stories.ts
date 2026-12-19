@@ -42,3 +42,14 @@ export const PauseAndPlayMotion: Story = {
     await waitFor(() => expect(pill.getByRole('button', { name: 'Play motion' })).toBeVisible())
   }
 }
+
+/** The folders a Cloud document is in show muted before its name, which holds a slash as any other character. */
+export const InFolders: Story = {
+  play: async ({ canvasElement }) => {
+    const pill = within(
+      canvasElement.querySelector<HTMLElement>('[data-test-id="pill-in-folders"]') ?? canvasElement
+    )
+    await expect(pill.getByText('Product / Archive /')).toBeVisible()
+    await expect(pill.getByText('Q1 / Q2 settings')).toBeVisible()
+  }
+}

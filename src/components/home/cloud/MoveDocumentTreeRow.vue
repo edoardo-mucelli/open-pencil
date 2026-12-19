@@ -14,8 +14,8 @@ const moveTree = tv(moveTreeTheme)
 
 /**
  * One row of the move dialog's tree: a workspace or a folder with its chevron, name, and a note
- * when it is where the document is now or has no document yet; or the row that says a workspace is
- * loading or failed; or the row where a new folder is named. The tree puts its own attributes
+ * when it is where the document is now or no place for the folder being moved; or the row that
+ * says a workspace is loading or failed; or the row where a new folder is named. The tree puts its own attributes
  * (role, level, selected, expanded) on the row.
  */
 const {
@@ -24,7 +24,9 @@ const {
   expanded = false,
   hasChildren = false,
   current = false,
-  blocked = false
+  blocked = false,
+  draftError = null,
+  draftPending = false
 } = defineProps<{
   node: PickerNode
   /** How deep the row is, from 1 for a workspace. */
@@ -35,11 +37,16 @@ const {
   current?: boolean
   /** The folder being moved is here or above, which is no place to move it to. */
   blocked?: boolean
+  /** Why the folder named in the draft row was not made, when it was not. */
+  draftError?: string | null
+  /** The server is making the folder named in the draft row. */
+  draftPending?: boolean
 }>()
 const emit = defineEmits<{
   toggle: []
   retry: [key: string]
   create: [name: string]
+  edit: []
   cancel: []
 }>()
 
@@ -70,9 +77,6 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     <span :class="ui.name()">{{ node.name }}</span>
     <span v-if="current" :class="ui.hint()">{{ t.moveCurrent }}</span>
     <span v-else-if="blocked" :class="ui.hint()">{{ t.moveBlocked }}</span>
-    <span v-else-if="node.kind === 'folder' && node.empty" :class="ui.hint()">{{
-      t.homeFolderEmpty
-    }}</span>
   </div>
   <div v-else-if="node.kind === 'loading'" :class="ui.status()" :style="indent">
     <icon-lucide-loader-circle :class="ui.statusIcon()" aria-hidden="true" />
@@ -85,6 +89,12 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     }}</AppButton>
   </div>
   <div v-else :style="indent">
-    <MoveDocumentTreeDraft @create="emit('create', $event)" @cancel="emit('cancel')" />
+    <MoveDocumentTreeDraft
+      :error="draftError"
+      :pending="draftPending"
+      @create="emit('create', $event)"
+      @edit="emit('edit')"
+      @cancel="emit('cancel')"
+    />
   </div>
 </template>

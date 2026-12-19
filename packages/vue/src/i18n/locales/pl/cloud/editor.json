@@ -103,6 +103,9 @@
   "moveNotMovable": "Nie można go przenieść, gdy jest opublikowany jako biblioteka, widnieje w galerii społeczności lub trwa jego przesyłanie. Cofnij publikację albo poczekaj, a potem spróbuj ponownie.",
   "moveForbidden": "Tylko właściciel dokumentu lub administrator obszaru roboczego może go przenieść.",
   "moveQuota": "Właściciel docelowego obszaru roboczego nie ma już miejsca. Zwolnij miejsce albo wybierz inny obszar roboczy.",
+  "moveFolderNotMovable": "Plik w tym folderze nie może teraz zostać przeniesiony: jest opublikowany jako biblioteka, widnieje w galerii społeczności, trwa jego przesyłanie albo nie masz uprawnień do jego przeniesienia. Nic nie zostało przeniesione.",
+  "moveNameTaken": "W miejscu docelowym jest już folder o tej samej nazwie. Zmień nazwę jednego z nich i spróbuj ponownie.",
+  "moveInvalid": "Folderu nie można przenieść do niego samego, do folderu w jego wnętrzu ani tam, gdzie już jest.",
   "moveFailed": "Serwer nie przeniósł dokumentu. Spróbuj ponownie za chwilę.",
   "moved": "Przeniesiono „{name}” do {workspace}.",
   "movedToFolder": "Przeniesiono „{name}” do folderu {folder} w {workspace}.",
@@ -113,14 +116,8 @@
   },
   "moveFolderHeading": "Przenieś folder „{name}”",
   "moveFolderDescription": "Dokumenty w nim zachowują historię wersji, komentarze i udostępnienia. Dokumenty w koszu zostają na miejscu, jeśli folder trafi do innego obszaru roboczego.",
-  "moveProgress": "Przenoszenie {current} z {total}…",
   "moveBlocked": "Niedostępne",
   "moveFolderFailedHeading": "Nie udało się przenieść folderu",
-  "moveManyFailedHeading": {
-    "one": "Nie udało się przenieść {count} pliku",
-    "few": "Nie udało się przenieść {count} plików",
-    "many": "Nie udało się przenieść {count} plików"
-  },
   "batchPartialDescription": "Pozostałe zostały przeniesione. Zamknij to okno, aby zobaczyć je na nowych miejscach, albo spróbuj ponownie dla wymienionych.",
   "movedMany": {
     "one": "Przeniesiono {count} plik.",
@@ -168,7 +165,6 @@
   },
   "batchTrashFailed": "To urządzenie nie mogło tego zapisać. Spróbuj ponownie.",
   "nameRequired": "Wpisz nazwę.",
-  "nameHasSeparator": "Nazwa nie może zawierać „ / ”.",
   "folderNameLabel": "Nazwa",
   "renameDocumentHeading": "Zmień nazwę „{name}”",
   "renameFolderHeading": "Zmień nazwę folderu „{name}”",
@@ -178,8 +174,9 @@
   "newFolderAction": "Utwórz",
   "organizeFailedHeading": "Nie udało się wprowadzić zmiany",
   "organizeForbidden": "Tylko właściciel dokumentu lub administrator przestrzeni roboczej może go zmienić.",
-  "organizeTooLong": "Nazwa jest za długa po doliczeniu folderów nadrzędnych. Użyj krótszej.",
+  "organizeTooLong": "Nazwa jest za długa. Użyj krótszej.",
   "organizeNotTrashable": "Folder zawiera dokument, którego nie możesz usunąć, więc żaden nie trafił do kosza.",
+  "organizeNameTaken": "Folder o tej nazwie już tu jest. Użyj innej nazwy.",
   "organizeFailed": "Serwer nie wprowadził zmiany. Spróbuj ponownie za chwilę.",
   "trashFolderHeading": "Przenieść „{name}” do kosza?",
   "trashFolderDescription": {

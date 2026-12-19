@@ -5,6 +5,7 @@ import type { DocumentFolder } from '@open-pencil/cloud/contract'
 
 import {
   ORGANIZE_FAILURE_MESSAGES,
+  createCloudFolder,
   nameRequestValue,
   organizeFailureOf,
   renameCloudDocument,
@@ -26,40 +27,41 @@ function serverFolder(name: string, parentId: string | null = null): DocumentFol
   return { id: name.toLowerCase(), parentId, name, createdAt: '', updatedAt: '' }
 }
 
-/** The server's folders of every workspace: Product, with Archive inside. */
-const listFolders = async () => [serverFolder('Product'), serverFolder('Archive', 'product')]
-
-describe('why a rename or a folder’s Trash failed', () => {
+describe('why a rename, a new folder, or a folder’s Trash failed', () => {
   test('tells the server’s refusals apart', () => {
     expect(organizeFailureOf(refusal(403, 'folder_not_trashable'))).toBe('not-trashable')
+    expect(organizeFailureOf(refusal(409, 'folder_name_taken'))).toBe('name-taken')
     expect(organizeFailureOf(refusal(400, 'invalid_request'))).toBe('too-long')
     expect(organizeFailureOf(refusal(403, 'forbidden'))).toBe('forbidden')
   })
 
   test('anything else is unavailable', () => {
     expect(organizeFailureOf(refusal(500))).toBe('unavailable')
+    expect(organizeFailureOf(refusal(404, 'not_found'))).toBe('unavailable')
     expect(organizeFailureOf(new TypeError('Failed to fetch'))).toBe('unavailable')
   })
 
   test('every failure has a message', () => {
     expect(Object.keys(ORGANIZE_FAILURE_MESSAGES).toSorted()).toEqual(
-      ['forbidden', 'not-trashable', 'too-long', 'unavailable'].toSorted()
+      ['forbidden', 'name-taken', 'not-trashable', 'too-long', 'unavailable'].toSorted()
     )
   })
 })
 
 describe('what a name dialog opens with', () => {
-  test('is the label of a document, the name of a folder, or nothing for a new one', () => {
-    expect(nameRequestValue({ kind: 'document', id: '1', name: 'Product / Summary' })).toBe(
-      'Summary'
+  test('is the name of a document or a folder as it is, or nothing for a new one', () => {
+    expect(nameRequestValue({ kind: 'document', id: '1', name: 'Q1 / Q2 summary' })).toBe(
+      'Q1 / Q2 summary'
     )
-    expect(nameRequestValue({ kind: 'document', id: '1', name: 'Loose' })).toBe('Loose')
-    expect(nameRequestValue({ kind: 'folder', path: ['Product', 'Archive'] })).toBe('Archive')
-    expect(nameRequestValue({ kind: 'new-folder', parent: ['Product'] })).toBe('')
+    expect(nameRequestValue({ kind: 'folder', id: 'archive', name: 'Archive' })).toBe('Archive')
+    expect(
+      nameRequestValue({ kind: 'new-folder', parent: { id: 'product', name: 'Product' } })
+    ).toBe('')
+    expect(nameRequestValue({ kind: 'new-folder', parent: null })).toBe('')
   })
 })
 
-describe('renaming in a workspace', () => {
+describe('making, renaming, and trashing in a workspace', () => {
   let store: LocalCanvasStore
 
   async function keep(id: string, name: string, at = location) {
@@ -78,9 +80,51 @@ describe('renaming in a workspace', () => {
   })
   afterEach(() => resetLocalCanvasStoreForTests())
 
-  test('a document is renamed on the server, then in this device’s copy', async () => {
-    await keep('summary', 'Product / Summary')
-    await keep('other', 'Product / Other')
+  test('a folder is made on the server at once, inside its parent or at the top', async () => {
+    const asked: [string, string, string | null][] = []
+    const client = {
+      createFolder: async (workspaceId: string, name: string, parentId: string | null) => {
+        asked.push([workspaceId, name, parentId])
+        return serverFolder(name, parentId)
+      }
+    }
+    const inside = await createCloudFolder({
+      client,
+      workspaceId: 'design',
+      parentId: 'product',
+      name: 'Sprint 12'
+    })
+    const top = await createCloudFolder({
+      client,
+      workspaceId: 'design',
+      parentId: null,
+      name: 'Q1/Q2'
+    })
+    expect(inside).toEqual({ ok: true, folder: serverFolder('Sprint 12', 'product') })
+    expect(top.ok).toBe(true)
+    expect(asked).toEqual([
+      ['design', 'Sprint 12', 'product'],
+      ['design', 'Q1/Q2', null]
+    ])
+  })
+
+  test('a name a folder beside it has is refused, and says so', async () => {
+    const result = await createCloudFolder({
+      client: {
+        createFolder: async () => {
+          throw refusal(409, 'folder_name_taken')
+        }
+      },
+      workspaceId: 'design',
+      parentId: null,
+      name: 'Product'
+    })
+    expect(result).toEqual({ ok: false, failure: 'name-taken' })
+  })
+
+  test('a document is renamed on the server, then in this device’s copy, and only its name', async () => {
+    await keep('summary', 'Summary')
+    await keep('other', 'Other')
     const asked: [string, string][] = []
     const events: (string | undefined)[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
@@ -92,18 +136,19 @@ describe('renaming in a workspace', () => {
       },
       documentId: 'summary',
       location,
-      name: 'Product / Final'
+      name: 'Q1 / Q2 final'
     })
     stop()
     expect(result).toEqual({ ok: true })
-    expect(asked).toEqual([['summary', 'Product / Final']])
-    expect((await store.getMeta('summary'))?.name).toBe('Product / Final')
-    expect((await store.getMeta('other'))?.name).toBe('Product / Other')
+    // A slash in a name is only a character: it asks for a new name, never for a folder.
+    expect(asked).toEqual([['summary', 'Q1 / Q2 final']])
+    expect((await store.getMeta('summary'))?.name).toBe('Q1 / Q2 final')
+    expect((await store.getMeta('other'))?.name).toBe('Other')
     expect(events).toEqual(['design'])
   })
 
   test('a refused rename leaves the copy as it was', async () => {
-    await keep('summary', 'Product / Summary')
+    await keep('summary', 'Summary')
     const result = await renameCloudDocument({
       client: {
         renameDocument: async () => {
@@ -112,67 +157,75 @@ describe('renaming in a workspace', () => {
       },
       documentId: 'summary',
       location,
-      name: 'Product / Final'
+      name: 'Final'
     })
     expect(result).toEqual({ ok: false, failure: 'forbidden' })
-    expect((await store.getMeta('summary'))?.name).toBe('Product / Summary')
+    expect((await store.getMeta('summary'))?.name).toBe('Summary')
   })
 
-  test('a folder is renamed in every name under it, in this workspace’s copies only', async () => {
-    await keep('a', 'Product / Roadmap')
-    await keep('b', 'Product / Archive / Summary')
-    await keep('c', 'Brand / Logo')
-    await keep('d', 'Product / Roadmap', elsewhere)
+  test('a folder is renamed by its ID in one call, and no copy on this device is touched', async () => {
+    await keep('a', 'Roadmap')
+    await keep('d', 'Roadmap', elsewhere)
     const asked: [string, string][] = []
+    const events: (string | undefined)[] = []
+    const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
     const result = await renameCloudFolder({
       client: {
-        listFolders,
         renameFolder: async (folderId, name) => {
           asked.push([folderId, name])
           return serverFolder(name)
         }
       },
       location,
-      path: ['Product'],
+      folderId: 'product',
       name: 'Work'
     })
+    stop()
     expect(result).toEqual({ ok: true })
     expect(asked).toEqual([['product', 'Work']])
-    expect((await store.getMeta('a'))?.name).toBe('Work / Roadmap')
-    expect((await store.getMeta('b'))?.name).toBe('Work / Archive / Summary')
-    expect((await store.getMeta('c'))?.name).toBe('Brand / Logo')
-    expect((await store.getMeta('d'))?.name).toBe('Product / Roadmap')
+    // The workspace is read again, which a title showing the folder's name needs.
+    expect(events).toEqual(['design'])
+    expect((await store.getMeta('a'))?.name).toBe('Roadmap')
+    expect((await store.getMeta('d'))?.name).toBe('Roadmap')
   })
 
-  test('a name that would be too long is explained', async () => {
-    const result = await renameCloudFolder({
-      client: {
-        listFolders,
-        renameFolder: async () => {
-          throw refusal(400, 'invalid_request')
-        }
-      },
-      location,
-      path: ['Product'],
-      name: 'x'.repeat(300)
+  test('a folder rename that the server refuses says why', async () => {
+    const refusing = (code: string, status: number) => ({
+      renameFolder: async (): Promise<DocumentFolder> => {
+        throw refusal(status, code)
+      }
     })
-    expect(result).toEqual({ ok: false, failure: 'too-long' })
+    expect(
+      await renameCloudFolder({
+        client: refusing('folder_name_taken', 409),
+        location,
+        folderId: 'a',
+        name: 'B'
+      })
+    ).toEqual({ ok: false, failure: 'name-taken' })
+    expect(
+      await renameCloudFolder({
+        client: refusing('invalid_request', 400),
+        location,
+        folderId: 'a',
+        name: 'x'.repeat(300)
+      })
+    ).toEqual({ ok: false, failure: 'too-long' })
   })
 
-  test('a folder goes to Trash with how many documents went', async () => {
+  test('a folder goes to Trash by its ID with how many documents went', async () => {
     const events: (string | undefined)[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
     const asked: string[] = []
     const result = await trashCloudFolder({
       client: {
-        listFolders,
         trashFolder: async (folderId) => {
           asked.push(folderId)
           return 3
         }
       },
       location,
-      path: ['Product', 'Archive']
+      folderId: 'archive'
     })
     stop()
     expect(result).toEqual({ ok: true, count: 3 })
@@ -183,43 +236,45 @@ describe('renaming in a workspace', () => {
   test('a folder with a document the person cannot delete moves none', async () => {
     const result = await trashCloudFolder({
       client: {
-        listFolders,
         trashFolder: async () => {
           throw refusal(403, 'folder_not_trashable')
         }
       },
       location,
-      path: ['Product']
+      folderId: 'product'
     })
     expect(result).toEqual({ ok: false, failure: 'not-trashable' })
   })
 
-  test('without a signed-in client, a workspace, or the folder nothing is asked', async () => {
-    expect(
-      await renameCloudDocument({ client: null, documentId: 'a', location, name: 'B' })
-    ).toEqual({ ok: false, failure: 'unavailable' })
-    expect(await renameCloudFolder({ client: null, location, path: ['A'], name: 'B' })).toEqual({
-      ok: false,
-      failure: 'unavailable'
-    })
-    expect(
-      await trashCloudFolder({
-        client: { listFolders, trashFolder: async () => 1 },
-        location: { providerId: PROVIDER, profileId: 'official' },
-        path: ['Product']
-      })
-    ).toEqual({ ok: false, failure: 'unavailable' })
+  test('without a signed-in client or a workspace nothing is asked', async () => {
     let asked = false
-    const renameFolder = async () => {
+    const note = async () => {
       asked = true
       return serverFolder('B')
     }
     expect(
-      await renameCloudFolder({
-        client: { listFolders, renameFolder },
-        location,
-        path: ['Archive'],
+      await renameCloudDocument({ client: null, documentId: 'a', location, name: 'B' })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+    expect(await renameCloudFolder({ client: null, location, folderId: 'a', name: 'B' })).toEqual({
+      ok: false,
+      failure: 'unavailable'
+    })
+    expect(
+      await createCloudFolder({ client: null, workspaceId: 'design', parentId: null, name: 'B' })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+    expect(
+      await createCloudFolder({
+        client: { createFolder: note },
+        workspaceId: undefined,
+        parentId: null,
         name: 'B'
+      })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+    expect(
+      await trashCloudFolder({
+        client: { trashFolder: async () => 1 },
+        location: { providerId: PROVIDER, profileId: 'official' },
+        folderId: 'product'
       })
     ).toEqual({ ok: false, failure: 'unavailable' })
     expect(asked).toBe(false)

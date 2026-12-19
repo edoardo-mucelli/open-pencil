@@ -1,25 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 
-import { groupDocumentsByFolder, type DocumentFolder } from '@/app/home/folders'
+import { buildFolderTree, type FolderNode } from '@/app/home/folders'
 
 import CloudFolder from './CloudFolder.vue'
-import { folderDocuments } from './preview-data'
+import { folderDocuments, previewFolders } from './preview-data'
 import type { CloudDocumentRow } from './types'
 
 type Args = {
-  folder: DocumentFolder<CloudDocumentRow>
+  folder: FolderNode<CloudDocumentRow>
   view: 'grid' | 'list'
   canOrganize: boolean
   open: boolean
-  onRenameFolder: (folder: DocumentFolder<CloudDocumentRow>) => void
-  onNewFolder: (folder: DocumentFolder<CloudDocumentRow>) => void
-  onTrashFolder: (folder: DocumentFolder<CloudDocumentRow>) => void
+  onRenameFolder: (folder: FolderNode<CloudDocumentRow>) => void
+  onNewFolder: (folder: FolderNode<CloudDocumentRow>) => void
+  onTrashFolder: (folder: FolderNode<CloudDocumentRow>) => void
 }
 
-const tree = groupDocumentsByFolder(folderDocuments, (document) => document.name, 'en', [
-  ['Prodotto', 'Sprint 12']
-])
+const tree = buildFolderTree(folderDocuments, previewFolders, {
+  nameOf: (document) => document.name,
+  folderOf: (document) => document.folderId,
+  locale: 'en'
+})
 const doop = tree.folders.find((folder) => folder.name === 'Doop')
 const prodotto = tree.folders.find((folder) => folder.name === 'Prodotto')
 if (!doop || !prodotto) throw new Error('The preview documents lost their folders')
@@ -85,7 +87,7 @@ export const Menu: Story = {
   }
 }
 
-/** A folder made before a document is in it says it is empty. */
+/** A folder with no document in it yet says it is empty. */
 export const Empty: Story = {
   args: { folder: prodotto.folders.find((folder) => folder.name === 'Sprint 12') ?? prodotto },
   play: async ({ canvasElement }) => {

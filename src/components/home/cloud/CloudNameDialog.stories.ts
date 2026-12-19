@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>
 
 const dialog = () => within(within(document.body).getByRole('dialog'))
 
-/** A document's label is renamed on its own: the folders it is in stay. */
+/** A document is renamed on its own: it stays in its folder. */
 export const RenameDocument: Story = {
   play: async ({ args }) => {
     const field = dialog().getByRole('textbox', { name: 'Name' })
@@ -72,19 +72,33 @@ export const BlankName: Story = {
   }
 }
 
-/** A name that holds the folder separator would be several folders, so it is refused. */
-export const NameWithSeparator: Story = {
-  args: { name: 'Archive / Old' },
+/** A slash in a name is only a character, so such a name is sent as it is. */
+export const NameWithSlash: Story = {
+  args: { name: 'Q1 / Q2 plan' },
   play: async ({ args }) => {
-    await expect(dialog().getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
-      'A name can’t contain “ / ”.'
-    )
+    await expect(dialog().getByRole('textbox', { name: 'Name' })).not.toHaveAccessibleDescription()
     await userEvent.click(dialog().getByRole('button', { name: 'Rename' }))
-    await expect(args.onSubmit).not.toHaveBeenCalled()
+    await expect(args.onSubmit).toHaveBeenCalledWith('Q1 / Q2 plan')
   }
 }
 
 export const Working: Story = { args: { state: { kind: 'working' } } }
 export const TooLong: Story = { args: { state: { kind: 'error', failure: 'too-long' } } }
+
+/** A folder beside it has that name already, whatever its case; the name stays to be changed. */
+export const NameTaken: Story = {
+  args: {
+    heading: 'New folder in “Prodotto”',
+    action: 'Create',
+    name: 'archivio',
+    state: { kind: 'error', failure: 'name-taken' }
+  },
+  play: async () => {
+    await expect(
+      await dialog().findByText('A folder with that name is already here. Use another name.')
+    ).toBeVisible()
+    await expect(dialog().getByRole('textbox', { name: 'Name' })).toHaveValue('archivio')
+  }
+}
 export const NotAllowed: Story = { args: { state: { kind: 'error', failure: 'forbidden' } } }
 export const Unavailable: Story = { args: { state: { kind: 'error', failure: 'unavailable' } } }

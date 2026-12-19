@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { documentNameParts } from '@/app/shell/menu/document-name'
+import { folderTrailLabel } from '@/app/shell/menu/document-name'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import BrandMark from '@/components/brand/BrandMark.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
@@ -15,12 +15,15 @@ import IconButton from '@/components/ui/button/IconButton.vue'
  */
 const {
   documentName,
+  folders = [],
   mode,
   shortcut,
   chatOpen = false,
   motion = null
 } = defineProps<{
   documentName: string
+  /** The folders the document is in, from the top down, shown muted before its name. */
+  folders?: readonly string[]
   mode: 'collapsed' | 'preview'
   /** The shortcut of the way back: Toggle UI, or leaving preview. */
   shortcut: string
@@ -37,7 +40,7 @@ const emit = defineEmits<{
   toggleMotion: []
 }>()
 const editor = useMessages('editor')
-const nameParts = computed(() => documentNameParts(documentName))
+const trail = computed(() => folderTrailLabel(folders))
 </script>
 
 <template>
@@ -46,10 +49,8 @@ const nameParts = computed(() => documentNameParts(documentName))
     :data-mode="mode"
   >
     <BrandMark variant="app-icon" :appearance="resolvedAppTheme" class="size-6" />
-    <span v-if="nameParts.folders" class="text-xs text-muted">{{ nameParts.folders }}</span>
-    <span data-test-id="editor-document-name" class="text-xs text-surface">{{
-      nameParts.leaf
-    }}</span>
+    <span v-if="trail" class="text-xs text-muted">{{ trail }}</span>
+    <span data-test-id="editor-document-name" class="text-xs text-surface">{{ documentName }}</span>
     <IconButton
       v-if="mode === 'collapsed'"
       :label="editor.showUI({ shortcut })"

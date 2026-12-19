@@ -1,174 +1,240 @@
 import { describe, expect, test } from 'bun:test'
 
-import { groupDocumentsByFolder, type DocumentFolder } from '@/app/home/folders'
+import {
+  buildFolderTree,
+  folderChain,
+  folderSubtreeIDs,
+  isBlankName,
+  type FolderNode,
+  type FolderRow
+} from '@/app/home/folders'
 
 interface Doc {
   id: string
   name: string
+  folderId: string | null
 }
 
-function group(...names: string[]) {
-  return groupDocumentsByFolder(
-    names.map((name, index): Doc => ({ id: String(index), name })),
-    (doc) => doc.name,
-    'en'
-  )
+const folder = (id: string, name: string, parentId: string | null = null): FolderRow => ({
+  id,
+  name,
+  parentId
+})
+const doc = (id: string, name: string, folderId: string | null = null): Doc => ({
+  id,
+  name,
+  folderId
+})
+
+function group(docs: Doc[], folders: FolderRow[], locale = 'en') {
+  return buildFolderTree(docs, folders, {
+    nameOf: (item) => item.name,
+    folderOf: (item) => item.folderId,
+    locale
+  })
 }
 
 /** A folder as the names it holds, so a failing diff stays small. */
-function outline(folder: DocumentFolder<Doc>): unknown {
+function outline(node: FolderNode<Doc>): unknown {
   return {
-    path: folder.path,
-    count: folder.count,
-    folders: folder.folders.map(outline),
-    documents: folder.documents.map((entry) => entry.label)
+    id: node.id,
+    name: node.name,
+    count: node.count,
+    folders: node.folders.map(outline),
+    documents: node.documents.map((entry) => entry.label)
   }
 }
 
-describe('groupDocumentsByFolder', () => {
-  test('keeps a name without a separator at the top, whole', () => {
-    const tree = group('Loose document')
+describe('buildFolderTree', () => {
+  test('keeps a document with no folder at the top, under its name as it is', () => {
+    const tree = group([doc('1', 'Product / Loose document')], [])
     expect(tree.folders).toEqual([])
-    expect(tree.documents.map((entry) => entry.label)).toEqual(['Loose document'])
+    expect(tree.documents.map((entry) => entry.label)).toEqual(['Product / Loose document'])
   })
 
-  test('puts a document in the folder before the separator', () => {
-    const tree = group('Product / Roadmap')
+  test('puts a document in its folder, whatever its name holds', () => {
+    const tree = group(
+      [doc('1', 'Q1 / Q2 plan', 'a'), doc('2', 'Roadmap', 'a')],
+      [folder('a', 'Product')]
+    )
     expect(tree.documents).toEqual([])
     expect(tree.folders.map(outline)).toEqual([
-      { path: 'Product', count: 1, folders: [], documents: ['Roadmap'] }
+      { id: 'a', name: 'Product', count: 2, folders: [], documents: ['Q1 / Q2 plan', 'Roadmap'] }
     ])
   })
 
-  test('nests a third part as a subfolder', () => {
-    const tree = group('Doop / Archive / Onboarding', 'Doop / Brand')
+  test('nests folders by parent to any depth, and counts what is below in each folder', () => {
+    const tree = group(
+      [doc('1', 'D', 'c'), doc('2', 'F', 'e'), doc('3', 'Brand', 'a')],
+      [
+        folder('a', 'A'),
+        folder('b', 'B', 'a'),
+        folder('c', 'C', 'b'),
+        folder('e', 'E', 'c'),
+        folder('z', 'Z')
+      ]
+    )
     expect(tree.folders.map(outline)).toEqual([
       {
-        path: 'Doop',
-        count: 2,
-        folders: [{ path: 'Doop / Archive', count: 1, folders: [], documents: ['Onboarding'] }],
-        documents: ['Brand']
-      }
-    ])
-  })
-
-  test('nests to any depth, the last part being the label', () => {
-    const tree = group('A / B / C / D', 'A / B / C / E / F')
-    const [a] = tree.folders
-    const b = a?.folders[0]
-    const c = b?.folders[0]
-    expect(tree.folders.map(outline)).toEqual([
-      {
-        path: 'A',
-        count: 2,
+        id: 'a',
+        name: 'A',
+        count: 3,
         folders: [
           {
-            path: 'A / B',
+            id: 'b',
+            name: 'B',
             count: 2,
             folders: [
               {
-                path: 'A / B / C',
+                id: 'c',
+                name: 'C',
                 count: 2,
-                folders: [{ path: 'A / B / C / E', count: 1, folders: [], documents: ['F'] }],
+                folders: [{ id: 'e', name: 'E', count: 1, folders: [], documents: ['F'] }],
                 documents: ['D']
               }
             ],
             documents: []
           }
         ],
-        documents: []
-      }
-    ])
-    expect(c?.segments).toEqual(['A', 'B', 'C'])
-  })
-
-  test('shows empty folders, to any depth, without counting documents in them', () => {
-    const docs: Doc[] = [{ id: '1', name: 'A / Existing' }]
-    const tree = groupDocumentsByFolder(docs, (doc) => doc.name, 'en', [
-      ['A', 'New', 'Deeper'],
-      ['B']
-    ])
-    expect(tree.folders.map(outline)).toEqual([
-      {
-        path: 'A',
-        count: 1,
-        folders: [
-          {
-            path: 'A / New',
-            count: 0,
-            folders: [{ path: 'A / New / Deeper', count: 0, folders: [], documents: [] }],
-            documents: []
-          }
-        ],
-        documents: ['Existing']
+        documents: ['Brand']
       },
-      { path: 'B', count: 0, folders: [], documents: [] }
+      { id: 'z', name: 'Z', count: 0, folders: [], documents: [] }
     ])
   })
 
-  test('an empty folder a document already made adds nothing', () => {
-    const tree = group('A / B / File')
-    const again = groupDocumentsByFolder(
-      [{ id: '1', name: 'A / B / File' }],
-      (doc) => doc.name,
-      'en',
-      [['A', 'B']]
+  test('shows a folder with no document, the way an empty one is on the server', () => {
+    const tree = group([], [folder('a', 'Idee')])
+    expect(tree.folders.map(outline)).toEqual([
+      { id: 'a', name: 'Idee', count: 0, folders: [], documents: [] }
+    ])
+  })
+
+  test('tells apart two folders of one name by their IDs', () => {
+    const tree = group(
+      [doc('1', 'One', 'x'), doc('2', 'Two', 'y')],
+      [folder('p', 'Parent'), folder('x', 'Same', 'p'), folder('y', 'Same')]
     )
-    expect(again.folders.map(outline)).toEqual(tree.folders.map(outline))
-  })
-
-  test('does not split on a slash without spaces around it', () => {
-    const tree = group('A/B', 'A /B', 'A/ B')
-    expect(tree.folders).toEqual([])
-    expect(tree.documents.map((entry) => entry.label)).toEqual(['A/B', 'A /B', 'A/ B'])
-  })
-
-  test('ignores empty and blank parts', () => {
-    const tree = group('A / ', ' / A', 'A /  / B', 'A /    / B', ' /  / ')
-    expect(tree.folders.map(outline)).toEqual([
-      { path: 'A', count: 2, folders: [], documents: ['B', 'B'] }
-    ])
-    expect(tree.documents.map((entry) => entry.label)).toEqual(['A', 'A', ' /  / '])
-  })
-
-  test('trims the parts', () => {
-    const tree = group('  Team  /  File  ')
-    expect(tree.folders.map(outline)).toEqual([
-      { path: 'Team', count: 1, folders: [], documents: ['File'] }
-    ])
+    const parent = tree.folders.find((node) => node.id === 'p')
+    const top = tree.folders.find((node) => node.id === 'y')
+    expect(parent?.folders[0]?.documents.map((entry) => entry.label)).toEqual(['One'])
+    expect(top?.documents.map((entry) => entry.label)).toEqual(['Two'])
   })
 
   test('sorts folders and subfolders by name, and keeps documents in the order given', () => {
     const tree = group(
-      'Zeta / z2',
-      'Alpha / Zed / x',
-      'Alpha / Beta / y',
-      'Alpha / second',
-      'Alpha / first',
-      'Zeta / z1'
+      [
+        doc('1', 'z2', 'zeta'),
+        doc('2', 'second', 'alpha'),
+        doc('3', 'first', 'alpha'),
+        doc('4', 'z1', 'zeta')
+      ],
+      [
+        folder('zeta', 'Zeta'),
+        folder('zed', 'Zed', 'alpha'),
+        folder('alpha', 'Alpha'),
+        folder('beta', 'Beta', 'alpha')
+      ]
     )
-    expect(tree.folders.map((folder) => folder.path)).toEqual(['Alpha', 'Zeta'])
-    const alpha = tree.folders[0]
-    expect(alpha?.folders.map((folder) => folder.path)).toEqual(['Alpha / Beta', 'Alpha / Zed'])
-    expect(alpha?.documents.map((entry) => entry.label)).toEqual(['second', 'first'])
+    expect(tree.folders.map((node) => node.name)).toEqual(['Alpha', 'Zeta'])
+    expect(tree.folders[0]?.folders.map((node) => node.name)).toEqual(['Beta', 'Zed'])
+    expect(tree.folders[0]?.documents.map((entry) => entry.label)).toEqual(['second', 'first'])
     expect(tree.folders[1]?.documents.map((entry) => entry.label)).toEqual(['z2', 'z1'])
   })
 
-  test('counts the documents of subfolders in their folder', () => {
-    const tree = group('A / B / 1', 'A / B / 2', 'A / C / 3', 'A / 4', 'Other')
-    const [folder] = tree.folders
-    expect(folder?.count).toBe(4)
-    expect(folder?.folders.map((subfolder) => subfolder.count)).toEqual([2, 1])
+  test('sorts by the locale it is given', () => {
+    const folders = [folder('a', 'Zebra'), folder('b', 'Ångström'), folder('c', 'Apple')]
+    expect(group([], folders, 'sv').folders.map((node) => node.name)).toEqual([
+      'Apple',
+      'Zebra',
+      'Ångström'
+    ])
+    expect(group([], folders, 'en').folders.map((node) => node.name)).toEqual([
+      'Ångström',
+      'Apple',
+      'Zebra'
+    ])
   })
 
   test('hands back the items themselves, in input order at the top', () => {
-    const docs: Doc[] = [
-      { id: '1', name: 'Second' },
-      { id: '2', name: 'A / In folder' },
-      { id: '3', name: 'First' }
-    ]
-    const tree = groupDocumentsByFolder(docs, (doc) => doc.name, 'en')
+    const docs = [doc('1', 'Second'), doc('2', 'In folder', 'a'), doc('3', 'First')]
+    const tree = group(docs, [folder('a', 'A')])
     expect(tree.documents.map((entry) => entry.item.id)).toEqual(['1', '3'])
     expect(tree.folders[0]?.documents[0]?.item).toBe(docs[1])
+  })
+
+  test('sets a document aside at the top when its folder is not listed', () => {
+    const tree = group([doc('1', 'Lost', 'gone')], [folder('a', 'A')])
+    expect(tree.documents.map((entry) => entry.label)).toEqual(['Lost'])
+    expect(tree.folders[0]?.count).toBe(0)
+  })
+
+  test('sets a folder aside at the top when its parent is not listed', () => {
+    const tree = group([doc('1', 'File', 'b')], [folder('b', 'B', 'gone')])
+    expect(tree.folders.map(outline)).toEqual([
+      { id: 'b', name: 'B', count: 1, folders: [], documents: ['File'] }
+    ])
+  })
+
+  test('does not loop on data that makes a folder its own ancestor', () => {
+    const tree = group(
+      [doc('1', 'File', 'a')],
+      [folder('a', 'A', 'b'), folder('b', 'B', 'a'), folder('s', 'Self', 's')]
+    )
+    // The two that hold each other are out of reach, which is better than a page that never ends.
+    expect(tree.folders.map((node) => node.id)).toEqual(['s'])
+  })
+})
+
+describe('folderSubtreeIDs', () => {
+  const folders = [
+    folder('a', 'A'),
+    folder('b', 'B', 'a'),
+    folder('c', 'C', 'b'),
+    folder('d', 'D'),
+    folder('e', 'E', 'd')
+  ]
+
+  test('is the folder and every folder below it', () => {
+    expect([...folderSubtreeIDs(folders, 'a')].toSorted()).toEqual(['a', 'b', 'c'])
+    expect([...folderSubtreeIDs(folders, 'c')]).toEqual(['c'])
+  })
+
+  test('is the folder alone when the list does not hold it', () => {
+    expect([...folderSubtreeIDs(folders, 'x')]).toEqual(['x'])
+  })
+})
+
+describe('folderChain', () => {
+  const folders = [folder('a', 'Product'), folder('b', 'Archive', 'a'), folder('c', '2025', 'b')]
+
+  test('lists the folders from the top down that lead to a folder, itself last', () => {
+    expect(folderChain(folders, 'c').map((node) => node.name)).toEqual([
+      'Product',
+      'Archive',
+      '2025'
+    ])
+    expect(folderChain(folders, 'a').map((node) => node.name)).toEqual(['Product'])
+  })
+
+  test('is empty for the top of a workspace and for a folder the list lacks', () => {
+    expect(folderChain(folders, null)).toEqual([])
+    expect(folderChain(folders, 'gone')).toEqual([])
+  })
+
+  test('stops at a loop in the data', () => {
+    const loop = [folder('a', 'A', 'b'), folder('b', 'B', 'a')]
+    expect(folderChain(loop, 'a').map((node) => node.name)).toEqual(['B', 'A'])
+  })
+})
+
+describe('a name typed for a folder or a document', () => {
+  test('is blank when it holds nothing but space', () => {
+    expect(isBlankName('')).toBe(true)
+    expect(isBlankName('  \t ')).toBe(true)
+  })
+
+  test('is anything else, a slash included', () => {
+    expect(isBlankName('Q1/Q2')).toBe(false)
+    expect(isBlankName('A / B')).toBe(false)
   })
 })

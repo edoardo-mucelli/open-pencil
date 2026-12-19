@@ -32,6 +32,7 @@ export {
 } from '../ai/access'
 export { fetchOfficialTour } from '../community/tour'
 export { cloudDocumentAddress } from '../documents/link'
+export { useCloudFolderTrail } from '../documents/trail'
 export { isCloudBinding } from '../documents/status'
 export { followWorkspaceLibraries, workspaceLibraryCatalog } from '../libraries'
 export { saveDocument } from '../drafts/save'

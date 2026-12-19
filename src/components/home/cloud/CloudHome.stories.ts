@@ -6,6 +6,7 @@ import IconPlus from '~icons/lucide/plus'
 import IconSearch from '~icons/lucide/search'
 import IconUsers from '~icons/lucide/users'
 
+import type { FolderRow } from '@/app/home/folders'
 import HomeLayout from '@/components/home/HomeLayout.vue'
 import HomeSearchActions from '@/components/home/search/HomeSearchActions.vue'
 import HomeLocationMenu from '@/components/home/sidebar/HomeLocationMenu.vue'
@@ -14,7 +15,12 @@ import AppButton from '@/components/ui/button/AppButton.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
 
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
-import { folderDocuments, previewDocuments } from './preview-data'
+import {
+  folderDocuments,
+  occupiedPreviewFolders,
+  previewDocuments,
+  previewFolders
+} from './preview-data'
 import type { CloudDocumentRow, HomeCloudAccount, HomeLocation } from './types'
 
 type Args = {
@@ -25,12 +31,12 @@ type Args = {
   title: string
   subtitle?: string
   role?: string | null
-  /** The workspace whose files are grouped into folders by their names. */
+  /** The workspace whose files are grouped into its folders. */
   folderScope?: string | null
   /** The person may rename documents and manage folders. */
   canOrganize?: boolean
-  /** Folders with no document yet, each as its folders from the top down. */
-  emptyFolders?: string[][]
+  /** The workspace's folders on the server, those with no document yet too. */
+  folders?: FolderRow[]
   documents: CloudDocumentRow[]
   state: 'loading' | 'ready' | 'offline' | 'error'
   usage: { usedBytes: number; totalBytes: number | null } | null
@@ -126,7 +132,7 @@ const meta = {
             :usage="args.usage"
             :folder-scope="args.folderScope"
             :can-organize="args.canOrganize"
-            :empty-folders="args.emptyFolders"
+            :folders="args.folders"
             @open="args.onOpen"
           />
         </HomeLayout>
@@ -143,9 +149,14 @@ export const NeedsAttention: Story = {
   args: { documents: previewDocuments }
 }
 
-/** Names with a " / " become folders, to any depth; a search lists the files flat instead. */
+/** Documents sit in the server's folders, to any depth; a search lists the files flat instead. */
 export const Folders: Story = {
-  args: { documents: folderDocuments, subtitle: '8 files', folderScope: 'design' }
+  args: {
+    documents: folderDocuments,
+    folders: occupiedPreviewFolders,
+    subtitle: '8 files',
+    folderScope: 'design'
+  }
 }
 
 /**
@@ -155,20 +166,21 @@ export const Folders: Story = {
 export const OrganizeFolders: Story = {
   args: {
     documents: folderDocuments,
+    folders: occupiedPreviewFolders,
     subtitle: '8 files',
     folderScope: 'design',
     canOrganize: true
   }
 }
 
-/** A folder made before any document is in it lists as Empty; it is kept in this browser only. */
+/** A folder made before any document is in it lists as Empty; it is on the server all the same. */
 export const EmptyFolders: Story = {
   args: {
     documents: folderDocuments,
+    folders: previewFolders,
     subtitle: '8 files',
     folderScope: 'design',
-    canOrganize: true,
-    emptyFolders: [['Prodotto', 'Sprint 12'], ['Idee']]
+    canOrganize: true
   }
 }
 

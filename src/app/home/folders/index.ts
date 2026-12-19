@@ -1,92 +1,118 @@
-import { FOLDER_SEPARATOR, splitFolderName } from '@open-pencil/cloud/contract'
+import type { DocumentFolder as ServerFolder } from '@open-pencil/cloud/contract'
 
-/** A document with the part of its name that remains once the folders above it are taken off. */
+/** A folder as Home reads it from the server: where it sits and what it is called. */
+export type FolderRow = Pick<ServerFolder, 'id' | 'parentId' | 'name'>
+
+/** A document with the label its card shows: its name, as the server has it. */
 export interface FolderEntry<T> {
   item: T
-  /** What the document is called inside its folder; its whole name when it sits at the top. */
   label: string
 }
 
 /** A folder of documents, with the folders below it, to any depth. */
-export interface DocumentFolder<T> {
+export interface FolderNode<T> {
+  /** The folder's ID on the server, which keeps it apart from a sibling that is renamed. */
+  id: string
   name: string
-  /** Stable across renders and unique in the workspace: `A`, or `A / B` for a subfolder. */
-  path: string
-  /** The folders from the top down that lead here, this one last. */
-  segments: string[]
   /** Every document inside, including those of its subfolders; 0 for a folder with none yet. */
   count: number
-  folders: DocumentFolder<T>[]
+  folders: FolderNode<T>[]
   documents: FolderEntry<T>[]
 }
 
-/** Documents grouped by the folders their names spell out, and the ones that sit in none. */
+/** Documents grouped by the folders the server keeps them in, and the ones that sit in none. */
 export interface FolderTree<T> {
-  folders: DocumentFolder<T>[]
+  folders: FolderNode<T>[]
   documents: FolderEntry<T>[]
 }
 
-/** The key of a folder in `DocumentFolder.path`: its segments joined as a document name does. */
-export function folderKey(segments: readonly string[]): string {
-  return segments.join(FOLDER_SEPARATOR)
+/** Whether a name typed for a folder or a document is blank, which the server would refuse. */
+export function isBlankName(name: string): boolean {
+  return name.trim() === ''
 }
 
-/** The folder called `name` in `folders`, added when it is not there yet. */
-function folderNamed<T>(folders: DocumentFolder<T>[], name: string, segments: string[]) {
-  let folder = folders.find((candidate) => candidate.name === name)
-  if (!folder) {
-    folder = { name, path: folderKey(segments), segments, count: 0, folders: [], documents: [] }
-    folders.push(folder)
-  }
-  return folder
-}
-
-/** The folders along `segments`, each added when missing, from the top down. */
-function foldersAlong<T>(tree: FolderTree<T>, segments: readonly string[]): DocumentFolder<T>[] {
-  const along: DocumentFolder<T>[] = []
-  let level = tree.folders
-  for (const [index, name] of segments.entries()) {
-    const folder = folderNamed(level, name, segments.slice(0, index + 1))
-    along.push(folder)
-    level = folder.folders
-  }
-  return along
-}
-
-function sortFolders<T>(folders: DocumentFolder<T>[], locale: string): void {
+function sortFolders<T>(folders: FolderNode<T>[], locale: string): void {
   folders.sort((a, b) => a.name.localeCompare(b.name, locale))
   for (const folder of folders) sortFolders(folder.folders, locale)
 }
 
 /**
- * Documents grouped into folders by their names: `Team / Project / File` is File in Project in
- * Team, to any depth. Folders sort by name, documents keep the order given, and a folder lists its
- * subfolders before its documents. A slash without a space on both sides, and empty parts, do not
- * make a folder. `emptyFolders` are folders to show although no document is in them yet; they
- * count no documents and add nothing a document already made.
+ * Documents grouped into the folders the server holds, by `parentId` and each document's folder.
+ * Folders sort by name, documents keep the order given, and a folder lists its subfolders before
+ * its documents. A folder whose parent is not in `folders`, and a document whose folder is not,
+ * sit at the top rather than vanish: the lists were read at different moments.
  */
-export function groupDocumentsByFolder<T>(
+export function buildFolderTree<T>(
   items: readonly T[],
-  nameOf: (item: T) => string,
-  locale: string,
-  emptyFolders: readonly (readonly string[])[] = []
+  folders: readonly FolderRow[],
+  options: {
+    nameOf: (item: T) => string
+    folderOf: (item: T) => string | null | undefined
+    locale: string
+  }
 ): FolderTree<T> {
+  const nodes = new Map<string, FolderNode<T>>(
+    folders.map((folder) => [
+      folder.id,
+      { id: folder.id, name: folder.name, count: 0, folders: [], documents: [] }
+    ])
+  )
   const tree: FolderTree<T> = { folders: [], documents: [] }
+  for (const folder of folders) {
+    const node = nodes.get(folder.id)
+    if (!node) continue
+    const parent = folder.parentId === null ? undefined : nodes.get(folder.parentId)
+    // A folder never lists itself, whatever the data says.
+    if (parent && parent !== node) parent.folders.push(node)
+    else tree.folders.push(node)
+  }
+  const parents = new Map(folders.map((folder) => [folder.id, folder.parentId]))
   for (const item of items) {
-    const name = nameOf(item)
-    const { path, leaf } = splitFolderName(name)
-    if (!leaf) {
-      tree.documents.push({ item, label: name })
+    const entry = { item, label: options.nameOf(item) }
+    const folderId = options.folderOf(item)
+    const inside = folderId ? nodes.get(folderId) : undefined
+    if (!inside) {
+      tree.documents.push(entry)
       continue
     }
-    const along = foldersAlong(tree, path)
-    for (const folder of along) folder.count += 1
-    const entry = { item, label: leaf }
-    const inside = along.at(-1)
-    if (inside) inside.documents.push(entry)
-    else tree.documents.push(entry)
+    inside.documents.push(entry)
+    // Every folder from the document's up counts it; a loop in the data stops at the first repeat.
+    const seen = new Set<string>()
+    for (let id: string | null | undefined = folderId; id && !seen.has(id); id = parents.get(id)) {
+      seen.add(id)
+      const node = nodes.get(id)
+      if (node) node.count += 1
+    }
   }
-  for (const path of emptyFolders) foldersAlong(tree, path)
-  sortFolders(tree.folders, locale)
+  sortFolders(tree.folders, options.locale)
   return tree
+}
+
+/** The IDs of the folder `id` and of every folder below it. */
+export function folderSubtreeIDs(folders: readonly FolderRow[], id: string): Set<string> {
+  const found = new Set([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const folder of folders) {
+      if (folder.parentId !== null && found.has(folder.parentId) && !found.has(folder.id)) {
+        found.add(folder.id)
+        grew = true
+      }
+    }
+  }
+  return found
+}
+
+/** The folders from the top down that lead to the folder `id`, itself last; none for the top. */
+export function folderChain(folders: readonly FolderRow[], id: string | null): FolderRow[] {
+  const byID = new Map(folders.map((folder) => [folder.id, folder]))
+  const chain: FolderRow[] = []
+  for (let next = id === null ? undefined : byID.get(id); next;) {
+    // A loop in the data ends the walk at the first repeat.
+    if (chain.some((folder) => folder.id === next?.id)) break
+    chain.unshift(next)
+    next = next.parentId === null ? undefined : byID.get(next.parentId)
+  }
+  return chain
 }

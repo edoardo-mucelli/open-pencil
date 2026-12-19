@@ -103,6 +103,9 @@
   "moveNotMovable": "Non può essere spostato mentre è pubblicato come libreria, elencato nella galleria della community o ancora in caricamento. Annulla la pubblicazione o attendi, poi riprova.",
   "moveForbidden": "Solo il proprietario del documento o un amministratore dell’area di lavoro può spostarlo.",
   "moveQuota": "Il proprietario dell’area di lavoro di destinazione non ha più spazio. Libera spazio o scegli un’altra area di lavoro.",
+  "moveFolderNotMovable": "Un file in questa cartella non può essere spostato ora: è pubblicato come libreria, elencato nella galleria della community, ancora in caricamento oppure non hai il permesso di spostarlo. Non è stato spostato nulla.",
+  "moveNameTaken": "Nella destinazione c’è già una cartella con lo stesso nome. Rinomina una delle due e riprova.",
+  "moveInvalid": "Una cartella non può essere spostata dentro se stessa, in una sua sottocartella o dove si trova già.",
   "moveFailed": "Il server non ha spostato il documento. Riprova tra un momento.",
   "moved": "«{name}» spostato in {workspace}.",
   "movedToFolder": "«{name}» spostato in {folder} di {workspace}.",
@@ -112,13 +115,8 @@
   },
   "moveFolderHeading": "Sposta la cartella «{name}»",
   "moveFolderDescription": "I documenti al suo interno mantengono cronologia delle versioni, commenti e condivisioni. I documenti nel Cestino restano dove sono se la cartella va in un’altra area di lavoro.",
-  "moveProgress": "Spostamento {current} di {total}…",
   "moveBlocked": "Non disponibile",
   "moveFolderFailedHeading": "Impossibile spostare la cartella",
-  "moveManyFailedHeading": {
-    "one": "{count} file non è stato spostato",
-    "many": "{count} file non sono stati spostati"
-  },
   "batchPartialDescription": "Gli altri sono stati spostati. Chiudi per vederli dove sono, oppure riprova per quelli elencati.",
   "movedMany": {
     "one": "{count} file spostato.",
@@ -159,7 +157,6 @@
   },
   "batchTrashFailed": "Questo dispositivo non è riuscito a registrarlo. Riprova.",
   "nameRequired": "Inserisci un nome.",
-  "nameHasSeparator": "Un nome non può contenere “ / ”.",
   "folderNameLabel": "Nome",
   "renameDocumentHeading": "Rinomina «{name}»",
   "renameFolderHeading": "Rinomina la cartella «{name}»",
@@ -169,8 +166,9 @@
   "newFolderAction": "Crea",
   "organizeFailedHeading": "Impossibile applicare la modifica",
   "organizeForbidden": "Solo il proprietario del documento o un amministratore dell’area di lavoro può modificarlo.",
-  "organizeTooLong": "Il nome è troppo lungo, contando le cartelle che lo contengono. Usane uno più corto.",
+  "organizeTooLong": "Il nome è troppo lungo. Usane uno più corto.",
   "organizeNotTrashable": "La cartella contiene un documento che non puoi eliminare, quindi nessuno è finito nel Cestino.",
+  "organizeNameTaken": "Qui esiste già una cartella con questo nome. Usa un altro nome.",
   "organizeFailed": "Il server non ha applicato la modifica. Riprova tra un momento.",
   "trashFolderHeading": "Spostare «{name}» nel Cestino?",
   "trashFolderDescription": {

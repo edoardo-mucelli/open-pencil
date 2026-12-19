@@ -153,6 +153,11 @@ export const cloudMessageDefaults = {
   moveForbidden: 'Only the document’s owner or a workspace admin can move it.',
   moveQuota:
     'The destination workspace’s owner has no storage left. Free some space or choose another workspace.',
+  moveFolderNotMovable:
+    'A file in this folder can’t be moved right now: it’s published as a library, listed in the community gallery, still uploading, or you aren’t allowed to move it. Nothing was moved.',
+  moveNameTaken: 'A folder with the same name is already there. Rename one of them and try again.',
+  moveInvalid:
+    'A folder can’t be moved into itself, into a folder inside it, or to where it already is.',
   moveFailed: 'The server didn’t move the document. Try again in a moment.',
   moved: params('Moved “{name}” to {workspace}.'),
   movedToFolder: params('Moved “{name}” to {folder} in {workspace}.'),
@@ -162,13 +167,8 @@ export const cloudMessageDefaults = {
   moveFolderHeading: params('Move the folder “{name}”'),
   moveFolderDescription:
     'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
-  moveProgress: params('Moving {current} of {total}…'),
   moveBlocked: 'Not available',
   moveFolderFailedHeading: 'Couldn’t move the folder',
-  moveManyFailedHeading: count({
-    one: '{count} file couldn’t be moved',
-    many: '{count} files couldn’t be moved'
-  }),
   batchPartialDescription:
     'The others went through. Close this to see them where they are, or try again for the ones listed.',
   movedMany: count({ one: 'Moved {count} file.', many: 'Moved {count} files.' }),
@@ -206,7 +206,6 @@ export const cloudMessageDefaults = {
 
   // Renaming and organizing folders
   nameRequired: 'Enter a name.',
-  nameHasSeparator: 'A name can’t contain “ / ”.',
   folderNameLabel: 'Name',
   renameDocumentHeading: params('Rename “{name}”'),
   renameFolderHeading: params('Rename folder “{name}”'),
@@ -216,8 +215,8 @@ export const cloudMessageDefaults = {
   newFolderAction: 'Create',
   organizeFailedHeading: 'Couldn’t make the change',
   organizeForbidden: 'Only a document’s owner or a workspace admin can change it.',
-  organizeTooLong:
-    'That name is too long once the folders above it are counted. Use a shorter one.',
+  organizeTooLong: 'That name is too long. Use a shorter one.',
+  organizeNameTaken: 'A folder with that name is already here. Use another name.',
   organizeNotTrashable:
     'The folder holds a document you can’t delete, so none of them went to Trash.',
   organizeFailed: 'The server didn’t make the change. Try again in a moment.',

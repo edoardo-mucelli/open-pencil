@@ -2,12 +2,11 @@
 import { computedAsync, useLocalStorage, useOnline } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import { isUnder, splitFolderName } from '@open-pencil/cloud/contract'
 import { searchFold } from '@open-pencil/std/strings'
 import { useDocumentWorkspace } from '@open-pencil/vue/document/workspace'
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { documentLabel } from '@/app/cloud/documents/batch'
+import { useCloudFolders } from '@/app/cloud/documents/folders'
 import { useCloudDocumentMove, type MoveResult } from '@/app/cloud/documents/move'
 import { useCloudOrganize } from '@/app/cloud/documents/organize'
 import { cloudSyncState } from '@/app/cloud/documents/status'
@@ -17,8 +16,7 @@ import { findCloudServer } from '@/app/cloud/servers/store'
 import { cloudAPIClient, cloudConnection } from '@/app/cloud/sessions/connection'
 import { CLOUD_STORAGE_PROVIDER_ID } from '@/app/cloud/sessions/token'
 import { openWorkspaceMembers } from '@/app/cloud/workspaces/manage'
-import { useEmptyFolders } from '@/app/home/empty-folders'
-import type { DocumentFolder } from '@/app/home/folders'
+import { folderChain, folderSubtreeIDs, type FolderNode } from '@/app/home/folders'
 import { MAX_SELECTED_DOCUMENTS } from '@/app/home/selection'
 import { useDateFormat } from '@/app/i18n/date'
 import {
@@ -117,11 +115,21 @@ watch(
   { immediate: true }
 )
 
+// The server's folders, read beside the documents and again whenever those are.
+const folders = useCloudFolders({ serverId: () => serverId, workspaceId: () => workspace.id })
+watch(files.documents, () => void folders.refresh())
+
 const listed = computed(() => (files.error.value ? fallback.value : files.documents.value))
 const rows = computed<CloudDocumentRow[]>(() =>
   listed.value.map((document) => ({
     id: document.id,
     name: document.name,
+    folderId: document.folderId ?? null,
+    folderPath: query
+      ? folderChain(folders.folders.value, document.folderId ?? null)
+          .map((folder) => folder.name)
+          .join(' / ')
+      : undefined,
     kind: document.kind,
     previewURL: files.previewURL(document.id),
     editedAt: dates.relative(document.updatedAt),
@@ -136,6 +144,7 @@ const rows = computed<CloudDocumentRow[]>(() =>
 )
 const state = computed(() => {
   if (files.error.value) return online.value ? 'error' : 'offline'
+  if (!folders.ready.value && !files.documents.value.length) return 'loading'
   return files.loading.value && !files.documents.value.length ? 'loading' : 'ready'
 })
 const roles = computed(() => ({
@@ -180,7 +189,9 @@ watch(
 const selected = computed(() =>
   selection.value.flatMap((id) => {
     const document = listed.value.find((candidate) => candidate.id === id)
-    return document ? [{ id: document.id, name: document.name }] : []
+    return document
+      ? [{ id: document.id, name: document.name, folderId: document.folderId ?? null }]
+      : []
   })
 )
 /** Takes the documents that went off the selection, the ones that stayed on it. */
@@ -206,14 +217,6 @@ function requestDelete(row: CloudDocumentRow) {
   deleting.value = listed.value.find((candidate) => candidate.id === row.id) ?? null
 }
 
-// Folders with no document yet are kept in this browser, and forgotten once one is in them.
-const emptyFolders = useEmptyFolders(() => workspace.id)
-watch(
-  () => rows.value.map((row) => row.name),
-  (names) => emptyFolders.prune(names),
-  { immediate: true }
-)
-
 /** Says where what was moved went. */
 function movedMessage({ subject, workspace: destination, folder }: MoveResult): string {
   const where = folder
@@ -228,23 +231,22 @@ function movedMessage({ subject, workspace: destination, folder }: MoveResult): 
 const move = useCloudDocumentMove({
   serverId: () => serverId,
   workspace: () => location.value,
-  empty: emptyFolders,
   // The moved documents may be in another workspace or folder now, so the list is asked again.
   moved: (result) => {
     deselect(result.ids)
     toast.info(movedMessage(result))
     refresh()
-  }
+  },
+  // A folder made in the dialog is on the server, so the list shows it behind the dialog.
+  created: () => void folders.refresh()
 })
 const moveHeading = computed(() => {
   const request = move.target.value
   if (!request) return ''
-  if (request.kind === 'folder') {
-    return t.value.moveFolderHeading({ name: request.path.at(-1) ?? '' })
-  }
+  if (request.kind === 'folder') return t.value.moveFolderHeading({ name: request.name })
   const [only] = request.documents
   return only && request.documents.length === 1
-    ? t.value.moveHeading({ name: documentLabel(only.name) })
+    ? t.value.moveHeading({ name: only.name })
     : t.value.moveManyHeading(request.documents.length)
 })
 const movingFolder = computed(() => move.target.value?.kind === 'folder')
@@ -256,30 +258,30 @@ function requestMove(row: CloudDocumentRow) {
   const document = listed.value.find((candidate) => candidate.id === row.id)
   if (document) move.request(document)
 }
-/** The folder, with the live documents under it that move one by one to another workspace. */
-function requestMoveFolder(folder: DocumentFolder<CloudDocumentRow>) {
-  const documents = listed.value
-    .filter((document) => isUnder(splitFolderName(document.name).path, folder.segments))
-    .map(({ id, name }) => ({ id, name }))
-  move.requestFolder(folder.segments, documents)
+/** The folder, with the live documents under it, which this device's copies follow to another workspace. */
+function requestMoveFolder(folder: FolderNode<CloudDocumentRow>) {
+  const inside = folderSubtreeIDs(folders.folders.value, folder.id)
+  move.requestFolder({
+    id: folder.id,
+    name: folder.name,
+    parentId: folders.folders.value.find((entry) => entry.id === folder.id)?.parentId ?? null,
+    documentIds: listed.value
+      .filter((document) => document.folderId && inside.has(document.folderId))
+      .map((document) => document.id)
+  })
 }
 const organize = useCloudOrganize({
   serverId: () => serverId,
   workspace: () => location.value,
-  empty: emptyFolders,
   changed: refresh,
   trashed: ({ count }) => toast.info(t.value.folderTrashed(count))
 })
 const nameHeading = computed(() => {
   const request = organize.nameTarget.value
   if (!request) return ''
-  if (request.kind === 'document') {
-    return t.value.renameDocumentHeading({ name: splitFolderName(request.name).leaf })
-  }
-  if (request.kind === 'folder') {
-    return t.value.renameFolderHeading({ name: request.path.at(-1) ?? '' })
-  }
-  const parent = request.parent.at(-1)
+  if (request.kind === 'document') return t.value.renameDocumentHeading({ name: request.name })
+  if (request.kind === 'folder') return t.value.renameFolderHeading({ name: request.name })
+  const parent = request.parent?.name
   return parent ? t.value.newSubfolderHeading({ name: parent }) : t.value.newFolderHeading
 })
 const nameAction = computed(() =>
@@ -300,6 +302,7 @@ function open(row: CloudDocumentRow) {
 function refresh() {
   void refreshHomeCloud({ fresh: true })
   void files.refresh()
+  void folders.refresh()
 }
 </script>
 
@@ -315,21 +318,23 @@ function refresh() {
     :can-create="workspace.role !== 'viewer'"
     :can-delete="workspace.role !== 'viewer'"
     :folder-scope="query ? null : workspace.id"
+    :folders="folders.folders.value"
     :can-move="workspace.role !== 'viewer'"
     :can-organize="workspace.role !== 'viewer'"
-    :empty-folders="emptyFolders.folders.value"
     @open="open"
     @delete="requestDelete"
     @move="requestMove"
     @rename="requestRename"
-    @rename-folder="(folder) => organize.requestName({ kind: 'folder', path: folder.segments })"
+    @rename-folder="
+      (folder) => organize.requestName({ kind: 'folder', id: folder.id, name: folder.name })
+    "
     @move-folder="requestMoveFolder"
     @move-selection="move.requestDocuments(selected)"
     @trash-selection="trashMany.request(selected)"
     @selection-limit="toast.info(t.homeSelectionLimit(MAX_SELECTED_DOCUMENTS))"
     @new-folder="(parent) => organize.requestName({ kind: 'new-folder', parent })"
     @trash-folder="
-      (folder) => organize.requestTrash({ path: folder.segments, count: folder.count })
+      (folder) => organize.requestTrash({ id: folder.id, name: folder.name, count: folder.count })
     "
     @members="openWorkspaceMembers(serverId, workspace.id)"
     @refresh="refresh"
@@ -352,6 +357,7 @@ function refresh() {
     :current="move.current.value"
     :blocked="move.blocked.value"
     :state="move.state.value"
+    :create-folder="move.createFolder"
     @update:open="move.setOpen"
     @load="move.load"
     @move="move.confirm"
@@ -375,7 +381,7 @@ function refresh() {
   />
   <CloudTrashFolderDialog
     :open="organize.trashOpen.value"
-    :name="organize.trashTarget.value?.path.at(-1) ?? ''"
+    :name="organize.trashTarget.value?.name ?? ''"
     :count="organize.trashTarget.value?.count ?? 0"
     :state="organize.trashState.value"
     @update:open="organize.setTrashOpen"

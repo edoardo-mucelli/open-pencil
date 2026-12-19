@@ -40,6 +40,15 @@ const record = (entry: string) => {
         @show-ui="record('show UI')"
       />
     </div>
+    <div class="relative h-20 w-130 rounded-lg bg-canvas" data-test-id="pill-in-folders">
+      <WorkspacePill
+        mode="collapsed"
+        document-name="Q1 / Q2 settings"
+        :folders="['Product', 'Archive']"
+        shortcut="⌘\"
+        @show-ui="record('show UI')"
+      />
+    </div>
     <ul class="text-xs text-muted" aria-label="Events">
       <li v-for="entry in log" :key="entry">{{ entry }}</li>
     </ul>

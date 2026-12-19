@@ -103,6 +103,9 @@
   "moveNotMovable": "Il ne peut pas être déplacé tant qu’il est publié comme bibliothèque, listé dans la galerie de la communauté ou en cours de téléversement. Annulez sa publication ou patientez, puis réessayez.",
   "moveForbidden": "Seul le propriétaire du document ou un administrateur de l’espace de travail peut le déplacer.",
   "moveQuota": "Le propriétaire de l’espace de travail de destination n’a plus d’espace de stockage. Libérez de l’espace ou choisissez un autre espace de travail.",
+  "moveFolderNotMovable": "Un fichier de ce dossier ne peut pas être déplacé pour le moment : il est publié comme bibliothèque, listé dans la galerie de la communauté, en cours de téléversement, ou vous n’avez pas le droit de le déplacer. Rien n’a été déplacé.",
+  "moveNameTaken": "Un dossier du même nom se trouve déjà à la destination. Renommez l’un des deux, puis réessayez.",
+  "moveInvalid": "Un dossier ne peut pas être déplacé dans lui-même, dans l’un de ses sous-dossiers ni là où il se trouve déjà.",
   "moveFailed": "Le serveur n’a pas déplacé le document. Réessayez dans un instant.",
   "moved": "« {name} » a été déplacé vers {workspace}.",
   "movedToFolder": "« {name} » a été déplacé vers {folder} dans {workspace}.",
@@ -112,13 +115,8 @@
   },
   "moveFolderHeading": "Déplacer le dossier « {name} »",
   "moveFolderDescription": "Les documents qu’il contient conservent leur historique de versions, leurs commentaires et leurs partages. Les documents de la corbeille restent sur place si le dossier passe dans un autre espace de travail.",
-  "moveProgress": "Déplacement de {current} sur {total}…",
   "moveBlocked": "Indisponible",
   "moveFolderFailedHeading": "Impossible de déplacer le dossier",
-  "moveManyFailedHeading": {
-    "one": "{count} fichier n’a pas pu être déplacé",
-    "many": "{count} fichiers n’ont pas pu être déplacés"
-  },
   "batchPartialDescription": "Les autres ont été déplacés. Fermez cette fenêtre pour les voir à leur nouvel emplacement, ou réessayez pour ceux de la liste.",
   "movedMany": {
     "one": "{count} fichier déplacé.",
@@ -159,7 +157,6 @@
   },
   "batchTrashFailed": "Cet appareil n’a pas pu l’enregistrer. Réessayez.",
   "nameRequired": "Saisissez un nom.",
-  "nameHasSeparator": "Un nom ne peut pas contenir « / ».",
   "folderNameLabel": "Nom",
   "renameDocumentHeading": "Renommer « {name} »",
   "renameFolderHeading": "Renommer le dossier « {name} »",
@@ -169,8 +166,9 @@
   "newFolderAction": "Créer",
   "organizeFailedHeading": "Impossible d’appliquer la modification",
   "organizeForbidden": "Seul le propriétaire du document ou un administrateur de l’espace de travail peut le modifier.",
-  "organizeTooLong": "Le nom est trop long une fois comptés les dossiers qui le contiennent. Choisissez-en un plus court.",
+  "organizeTooLong": "Le nom est trop long. Utilisez-en un plus court.",
   "organizeNotTrashable": "Le dossier contient un document que vous ne pouvez pas supprimer, donc aucun n’a été placé dans la corbeille.",
+  "organizeNameTaken": "Un dossier portant ce nom existe déjà ici. Utilisez un autre nom.",
   "organizeFailed": "Le serveur n’a pas appliqué la modification. Réessayez dans un instant.",
   "trashFolderHeading": "Placer « {name} » dans la corbeille ?",
   "trashFolderDescription": {

@@ -2,15 +2,15 @@
 import { uniq } from 'es-toolkit/array'
 import { TreeItem, TreeRoot } from 'reka-ui'
 import { tv } from 'tailwind-variants'
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
+import type { CreateFolderOutcome } from '@/app/cloud/documents/move'
+import { ORGANIZE_FAILURE_MESSAGES, type OrganizeFailure } from '@/app/cloud/documents/organize'
 import {
   expandedFor,
   expandableIDs,
-  folderExists,
-  isBlockedLocation,
   isPickerPlace,
   locationNodeID,
   pickerPlaces,
@@ -18,7 +18,6 @@ import {
   sameLocation,
   searchPickerTree,
   withDraftRow,
-  withMadeFolder,
   workspaceNodeID,
   type FolderListing,
   type MoveLocation,
@@ -37,18 +36,20 @@ const moveTree = tv(moveTreeTheme)
 
 /**
  * Where a Cloud document may go, as a folder manager shows it: a search, then the server's
- * workspaces and, below each, the folders its documents' names spell, to any depth. A workspace
- * is read when it is opened, or when a search needs it. The workspace and folder the document
- * is in are open to start with and marked; they are no place to move it to. A click or Enter picks
- * a place, the chevron or the arrow keys open and close it, and New folder names a folder inside
- * the place last clicked, which exists only in this dialog until the document moves into it.
+ * workspaces and, below each, its folders, to any depth. A workspace is read when it is opened,
+ * or when a search needs it. The workspace and folder the document is in are open to start with
+ * and marked; they are no place to move it to. A click or Enter picks a place, the chevron or the
+ * arrow keys open and close it, and New folder names a folder inside the place last clicked: it is
+ * made on the server at once and picked, and a name taken beside it is told in its row, which
+ * stays open to be corrected.
  */
 const {
   destinations,
   listings,
   current = null,
   blocked = null,
-  disabled = false
+  disabled = false,
+  createFolder
 } = defineProps<{
   /** The workspaces it may go to, in the order shown. */
   destinations: SaveDestination[]
@@ -59,6 +60,8 @@ const {
   /** A folder being moved: it and the folders inside it are shown, but cannot be picked. */
   blocked?: MoveLocation | null
   disabled?: boolean
+  /** Makes a folder on the server inside a place; the place it is, or why it was refused. */
+  createFolder: (parent: MoveLocation, name: string) => Promise<CreateFolderOutcome>
 }>()
 /** The place picked, none until the person picks one. */
 const selection = defineModel<MoveLocation | null>('selection', { default: null })
@@ -75,8 +78,12 @@ const expanded = ref<string[]>(expandedFor(current))
 /** The place last clicked, the current one too, which New folder adds a folder to. */
 const active = shallowRef<MoveLocation | null>(selection.value)
 const draft = shallowRef<MoveLocation | null>(null)
-/** Folders made in the dialog, by destination key, each as its folders from the top down. */
-const made = ref<Record<string, readonly (readonly string[])[]>>({})
+/** Why the folder being named was not made, told in its row; it stays until the name changes. */
+const draftFailure = ref<OrganizeFailure | null>(null)
+const draftPending = ref(false)
+const draftError = computed(() =>
+  draftFailure.value ? t.value[ORGANIZE_FAILURE_MESSAGES[draftFailure.value]] : null
+)
 
 const workspaces = computed<PickerWorkspace[]>(() =>
   destinations.map((destination) => ({
@@ -85,7 +92,7 @@ const workspaces = computed<PickerWorkspace[]>(() =>
     listing: listings[destination.key] ?? { state: 'loading' }
   }))
 )
-const tree = computed(() => pickerTree(workspaces.value, made.value, locale.value))
+const tree = computed(() => pickerTree(workspaces.value, blocked, locale.value))
 const shown = computed(() => searchPickerTree(tree.value, query.value, selection.value))
 const items = computed(() => (draft.value ? withDraftRow(shown.value, draft.value) : shown.value))
 const selectedNode = computed(() =>
@@ -97,6 +104,17 @@ const canDraft = computed(() => {
   return place !== null && listings[place.key]?.state === 'ready'
 })
 
+// The folders above the document's own show once its workspace is read.
+watch(
+  () => {
+    const listing = current ? listings[current.key] : undefined
+    return listing?.state === 'ready' ? listing.folders : null
+  },
+  (folders) => {
+    if (folders) expanded.value = uniq([...expanded.value, ...expandedFor(current, folders)])
+  },
+  { immediate: true }
+)
 // A workspace is read once it is open: at the start for the one the document is in, then as the
 // person opens the others. The server answers a repeated ask without a second read.
 const workspaceByNode = computed(
@@ -117,6 +135,9 @@ watch(searching, (now) => {
   if (now) for (const destination of destinations) emit('load', destination.key)
   draft.value = null
 })
+watch(draft, () => {
+  draftFailure.value = null
+})
 watch(
   () => (searching.value ? expandableIDs(shown.value) : []),
   (ids) => {
@@ -133,7 +154,7 @@ onBeforeUnmount(() => {
 /** A press or Enter on a row picks its place; the tree's own selection stays out of it. */
 function choose(event: CustomEvent, node: PickerNode) {
   event.preventDefault()
-  if (disabled || !isPickerPlace(node) || isBlockedLocation(node.location, blocked)) return
+  if (disabled || !isPickerPlace(node) || (node.kind === 'folder' && node.blocked)) return
   if (draft.value && !sameLocation(draft.value, node.location)) draft.value = null
   // New folder needs the workspace read, even when the person picks it without opening it.
   emit('load', node.location.key)
@@ -153,14 +174,24 @@ function startDraft() {
   expanded.value = uniq([...expanded.value, locationNodeID(place)])
 }
 
-function create(name: string) {
+async function create(name: string) {
   const parent = draft.value
-  if (!parent) return
-  const place: MoveLocation = { key: parent.key, path: [...parent.path, name] }
-  if (!folderExists(tree.value, parent, name)) made.value = withMadeFolder(made.value, place)
-  draft.value = null
-  active.value = place
-  if (!sameLocation(place, current)) selection.value = place
+  if (!parent || draftPending.value) return
+  draftPending.value = true
+  draftFailure.value = null
+  const result = await createFolder(parent, name)
+  draftPending.value = false
+  if (!result.ok) {
+    draftFailure.value = result.failure
+    return
+  }
+  // The person may have left the row while the server answered; the folder exists all the same.
+  if (sameLocation(draft.value, parent)) draft.value = null
+  active.value = result.place
+  // The tree draws the new folder first: it takes a selection of a row it has not drawn yet only
+  // from the next update on.
+  await nextTick()
+  selection.value = result.place
 }
 </script>
 
@@ -206,10 +237,13 @@ function create(name: string) {
             :expanded="isExpanded"
             :has-children="row.hasChildren"
             :current="isPickerPlace(row.value) && sameLocation(row.value.location, current)"
-            :blocked="isPickerPlace(row.value) && isBlockedLocation(row.value.location, blocked)"
+            :blocked="row.value.kind === 'folder' && row.value.blocked"
+            :draft-error="draftError"
+            :draft-pending="draftPending"
             @toggle="handleToggle"
             @retry="emit('load', $event)"
             @create="create"
+            @edit="draftFailure = null"
             @cancel="draft = null"
           />
         </TreeItem>
