@@ -253,15 +253,6 @@ export {
   type WorkspaceUsage
 } from './documents'
 export {
-  FOLDER_SEPARATOR,
-  containsFolderSeparator,
-  isUnder,
-  joinFolderName,
-  nameParts,
-  splitFolderName,
-  type FolderName
-} from './folders'
-export {
   acceptDocumentInvitationSchema,
   cloudUserProfileSchema,
   createInvitationContinuationSchema,
