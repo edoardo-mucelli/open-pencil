@@ -6,8 +6,10 @@ import {
   DocumentInTrashError,
   DocumentKindMismatchError,
   DocumentNotFoundError,
+  DocumentNameInvalidError,
   DocumentNotMovableError,
   DocumentPurgeFailedError,
+  FolderNotTrashableError,
   UploadInvalidError
 } from '#cloud/server/documents/errors'
 import type { DocumentService } from '#cloud/server/documents/service'
@@ -23,6 +25,8 @@ function documentErrorCode(error: unknown): CloudAPIErrorCode | null {
   if (error instanceof DocumentConflictError) return 'revision_conflict'
   if (error instanceof DocumentInTrashError) return 'document_in_trash'
   if (error instanceof DocumentNotMovableError) return 'document_not_movable'
+  if (error instanceof DocumentNameInvalidError) return 'invalid_request'
+  if (error instanceof FolderNotTrashableError) return 'folder_not_trashable'
   if (error instanceof StorageQuotaExceededError) return 'storage_quota_exceeded'
   // Reported where cleanup failed, so the request handler doesn't report it again.
   if (error instanceof DocumentPurgeFailedError) return 'purge_failed'
@@ -79,8 +83,19 @@ export function createDocumentProcedures(service: DocumentService) {
       document: await service.move(
         context.actor.userId,
         input.params.documentId,
-        input.body.workspaceId
+        input.body.workspaceId,
+        input.body.name
       )
+    })),
+    renameFolder: documents.renameFolder.handler(async ({ context, input }) => ({
+      count: await service.folders.rename(
+        context.actor.userId,
+        input.params.workspaceId,
+        input.body
+      )
+    })),
+    trashFolder: documents.trashFolder.handler(async ({ context, input }) => ({
+      count: await service.folders.trash(context.actor.userId, input.params.workspaceId, input.body)
     })),
     remove: documents.remove.handler(async ({ context, input }) => {
       await service.remove(context.actor.userId, input.params.documentId)

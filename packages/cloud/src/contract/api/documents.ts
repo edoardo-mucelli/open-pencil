@@ -11,17 +11,20 @@ import {
   documentDownloadSchema,
   documentImageLinkSchema,
   documentSummarySchema,
+  folderChangeSchema,
   imageUploadOfferSchema,
   moveDocumentSchema,
   objectUploadSchema,
+  renameFolderSchema,
   requestImageLinksSchema,
   requestImageUploadsSchema,
+  trashFolderSchema,
   sharedDocumentSchema,
   trashSchema,
   updateDocumentSchema,
   workspaceUsageSchema
 } from '../documents'
-import { DOCUMENT_ERRORS, MOVE_ERRORS } from './errors'
+import { DOCUMENT_ERRORS, FOLDER_ERRORS, MOVE_ERRORS } from './errors'
 import { documentParamsSchema, uploadParamsSchema, workspaceParamsSchema } from './params'
 import { at } from './route'
 
@@ -61,6 +64,16 @@ export const documentsContract = {
     .meta(at('POST', '/documents/{documentId}/move'))
     .input(v.object({ params: documentParamsSchema, body: moveDocumentSchema }))
     .output(documentResultSchema),
+  renameFolder: route
+    .errors(FOLDER_ERRORS)
+    .meta(at('POST', '/workspaces/{workspaceId}/folders/rename'))
+    .input(v.object({ params: workspaceParamsSchema, body: renameFolderSchema }))
+    .output(folderChangeSchema),
+  trashFolder: route
+    .errors(FOLDER_ERRORS)
+    .meta(at('POST', '/workspaces/{workspaceId}/folders/trash'))
+    .input(v.object({ params: workspaceParamsSchema, body: trashFolderSchema }))
+    .output(folderChangeSchema),
   remove: route
     .meta(at('DELETE', '/documents/{documentId}', { successStatus: 204 }))
     .input(v.object({ params: documentParamsSchema })),

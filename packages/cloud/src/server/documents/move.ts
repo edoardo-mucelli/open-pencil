@@ -2,6 +2,7 @@ import type { DocumentSummary } from '#cloud/contract'
 import { workspaceRoleCan } from '#cloud/server/auth/access-control'
 import type { CloudDatabase } from '#cloud/server/db'
 import {
+  canEditDocument,
   canMoveDocument,
   resolveDocumentAccess,
   type AccessDatabase
@@ -170,17 +171,19 @@ export function createDocumentMove(
     if (upload) throw new DocumentNotMovableError('An upload of the document is not finished')
   }
 
-  /** What the person may do: take the document out of its workspace, and create in the target. */
+  /** What the person may do: take the document out of its workspace, create in the target, and rename. */
   async function assertAllowed(
     executor: AccessDatabase,
     userId: string,
     documentId: string,
-    targetWorkspaceId: string
+    targetWorkspaceId: string,
+    renames: boolean
   ): Promise<void> {
-    if (!(await resolveDocumentAccess(executor, userId, documentId))) {
-      throw new DocumentNotFoundError()
-    }
+    const access = await resolveDocumentAccess(executor, userId, documentId)
+    if (!access) throw new DocumentNotFoundError()
     if (!(await canMoveDocument(executor, userId, documentId))) throw new DocumentForbiddenError()
+    // Taking a new name is a rename, which whoever may edit the document may do.
+    if (renames && !canEditDocument(access)) throw new DocumentForbiddenError()
     const role = await workspaceRole(executor, userId, targetWorkspaceId)
     if (!role) throw new DocumentNotFoundError()
     if (!workspaceRoleCan(role, { document: ['create'] })) throw new DocumentForbiddenError()
@@ -194,9 +197,10 @@ export function createDocumentMove(
   async function plan(
     userId: string,
     documentId: string,
-    targetWorkspaceId: string
+    targetWorkspaceId: string,
+    renames: boolean
   ): Promise<MovePlan> {
-    await assertAllowed(database, userId, documentId, targetWorkspaceId)
+    await assertAllowed(database, userId, documentId, targetWorkspaceId, renames)
     const document = await database
       .selectFrom('document')
       .select('workspaceId')
@@ -450,7 +454,8 @@ export function createDocumentMove(
     userId: string,
     documentId: string,
     targetWorkspaceId: string,
-    movePlan: MovePlan
+    movePlan: MovePlan,
+    name: string | undefined
   ): Promise<DocumentSummary> {
     return database.transaction().execute(async (transaction) => {
       // Saves, deletions, and cleanup of the document wait for the move, or it for them.
@@ -474,7 +479,7 @@ export function createDocumentMove(
       }
       if (locked.workspaceId !== movePlan.sourceWorkspaceId) throw new StalePlanError()
       const sourceWorkspaceId = movePlan.sourceWorkspaceId
-      await assertAllowed(transaction, userId, documentId, targetWorkspaceId)
+      await assertAllowed(transaction, userId, documentId, targetWorkspaceId, name !== undefined)
       await assertMovable(transaction, documentId, sourceWorkspaceId)
 
       // The owners' allowance locks, as a reservation holds them while it counts.
@@ -491,10 +496,11 @@ export function createDocumentMove(
         targetWorkspaceId,
         plan: movePlan
       })
-      // The document's changes stay as they were: moving it is no edit of its contents.
+      // The document's changes stay as they were: moving it is no edit of its contents. A new name
+      // lands with the move, so a move that is refused leaves the name as it was.
       await transaction
         .updateTable('document')
-        .set({ workspaceId: targetWorkspaceId })
+        .set({ workspaceId: targetWorkspaceId, ...(name === undefined ? {} : { name }) })
         .where('id', '=', documentId)
         .execute()
 
@@ -526,17 +532,19 @@ export function createDocumentMove(
     /**
      * Moves the document to another workspace of the person's. The files it needs there are
      * copied before the move, outside its transaction, which takes the document's lock and
-     * starts over from the plan when a save changed the images meanwhile.
+     * starts over from the plan when a save changed the images meanwhile. A name given is taken in
+     * the same transaction.
      */
     async move(
       userId: string,
       documentId: string,
-      targetWorkspaceId: string
+      targetWorkspaceId: string,
+      name?: string
     ): Promise<DocumentSummary> {
       for (let attempt = 1; ; attempt++) {
-        const movePlan = await plan(userId, documentId, targetWorkspaceId)
+        const movePlan = await plan(userId, documentId, targetWorkspaceId, name !== undefined)
         try {
-          return await commit(userId, documentId, targetWorkspaceId, movePlan)
+          return await commit(userId, documentId, targetWorkspaceId, movePlan, name)
         } catch (error) {
           if (!(error instanceof StalePlanError)) throw error
           if (attempt >= MOVE_ATTEMPTS) {

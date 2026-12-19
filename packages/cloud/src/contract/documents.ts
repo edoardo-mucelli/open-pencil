@@ -1,5 +1,7 @@
 import * as v from 'valibot'
 
+import { containsFolderSeparator } from './folders'
+
 export const CLOUD_PROTOCOL_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
 
 export const checksumSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9+/]{43}=$/))
@@ -251,6 +253,8 @@ export const CLOUD_COVER_MAX_BYTES = 8 * 1024 * 1024
  * or an empty list.
  */
 export const updateDocumentSchema = v.object({
+  /** A new name, which is also its place among the folders its prefix spells; no new revision. */
+  name: v.optional(createDocumentSchema.entries.name),
   description: v.optional(
     v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(CLOUD_DOCUMENT_DESCRIPTION_MAX_LENGTH)))
   ),
@@ -259,9 +263,46 @@ export const updateDocumentSchema = v.object({
 })
 export type UpdateDocumentInput = v.InferOutput<typeof updateDocumentSchema>
 
-/** The workspace a document moves to, which keeps its ID, history, comments, and shares. */
-export const moveDocumentSchema = v.object({ workspaceId: v.pipe(v.string(), v.uuid()) })
+/**
+ * The workspace a document moves to, which keeps its ID, history, comments, and shares, and the
+ * name it takes there. The workspace it is in already with a different name is a move to another
+ * folder, which only renames it.
+ */
+export const moveDocumentSchema = v.object({
+  workspaceId: v.pipe(v.string(), v.uuid()),
+  name: v.optional(createDocumentSchema.entries.name)
+})
 export type MoveDocumentInput = v.InferOutput<typeof moveDocumentSchema>
+
+/** The most folders deep a path may name. */
+export const CLOUD_FOLDER_PATH_MAX_DEPTH = 16
+
+/** One folder's name: a document name that does not spell a deeper folder. */
+const folderNameSchema = v.pipe(
+  createDocumentSchema.entries.name,
+  v.check((name) => !containsFolderSeparator(name), 'A folder name may not contain " / "')
+)
+
+/** The folders from the top down that lead to a folder; at least one. */
+const folderPathSchema = v.pipe(
+  v.array(folderNameSchema),
+  v.minLength(1),
+  v.maxLength(CLOUD_FOLDER_PATH_MAX_DEPTH)
+)
+
+/** Renames the last folder of `path` to `name`, in every document name under it. */
+export const renameFolderSchema = v.object({ path: folderPathSchema, name: folderNameSchema })
+export type RenameFolderInput = v.InferOutput<typeof renameFolderSchema>
+
+/** The folder whose live documents go to Trash. */
+export const trashFolderSchema = v.object({ path: folderPathSchema })
+export type TrashFolderInput = v.InferOutput<typeof trashFolderSchema>
+
+/** How many documents a folder route changed. */
+export const folderChangeSchema = v.object({
+  count: v.pipe(v.number(), v.integer(), v.minValue(0))
+})
+export type FolderChange = v.InferOutput<typeof folderChangeSchema>
 
 export const createUploadSchema = v.object({
   baseRevisionId: v.nullable(v.pipe(v.string(), v.uuid())),

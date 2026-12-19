@@ -96,6 +96,7 @@ revision has its own object key.
   moves the rows and adds each workspace's change in `workspaceStoredBytes` to its recorded usage,
   refusing a move that takes the target's owner past their plan. Rooms are not restarted, so
   unsaved edits survive; people only the old workspace held lose access as their tickets lapse.
+- Folders are not a table: a document's folders are the prefix of its name split on ` / ` (`src/contract/folders.ts`), so a folder exists while a name starts with it and the database holds nothing more. `PATCH /api/documents/:documentId` takes a `name` (an edit of the document, no revision), `POST /api/documents/:documentId/move` takes an optional `name` that lands in the same transaction (with the workspace it is in already it is only a rename, needing `edit`), and two session-only routes change a whole folder in one transaction (`src/server/documents/folders.ts`): `POST /api/workspaces/:workspaceId/folders/rename` with `{ path, name }` (the last segment of `path` becomes `name` in every document not deleted forever, Trash included; needs `document:create`; answers `{ count }`) and `POST /api/workspaces/:workspaceId/folders/trash` with `{ path }` (every live document under it, refused with `folder_not_trashable` and nothing trashed when any is not the person's to edit and delete).
 
 ### Version history
 

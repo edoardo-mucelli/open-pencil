@@ -33,3 +33,11 @@ export class UploadInvalidError extends Error {
 export class DocumentPurgeFailedError extends Error {
   override readonly name = 'DocumentPurgeFailedError'
 }
+/** A name a change would give a document is not one it may have, such as a folder rename that leaves it too long. */
+export class DocumentNameInvalidError extends Error {
+  override readonly name = 'DocumentNameInvalidError'
+}
+/** A folder holds a document the person may not delete, so none of its documents go to Trash. */
+export class FolderNotTrashableError extends Error {
+  override readonly name = 'FolderNotTrashableError'
+}

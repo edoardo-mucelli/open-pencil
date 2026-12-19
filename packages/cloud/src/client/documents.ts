@@ -49,13 +49,35 @@ export function createDocumentRequests(
     async purgeDocument(documentId: string): Promise<void> {
       await contract.purge({ params: { documentId } })
     },
-    /** Sets a document's description, or with null clears it. */
+    /** Sets what an editor may change besides the file: its name, description, license, and credits. */
     async updateDocument(documentId: string, input: UpdateDocumentInput): Promise<void> {
       await contract.update({ params: { documentId }, body: input })
     },
-    /** Moves a document to another workspace the person may create in, keeping its history and shares. */
-    async moveDocument(documentId: string, workspaceId: string): Promise<DocumentSummary> {
-      return (await contract.move({ params: { documentId }, body: { workspaceId } })).document
+    /** Renames a document, which may move it to another folder: its name starts with the folders. */
+    async renameDocument(documentId: string, name: string): Promise<void> {
+      await contract.update({ params: { documentId }, body: { name } })
+    },
+    /**
+     * Moves a document to another workspace the person may create in, keeping its history and
+     * shares, and with `name` gives it that name there; with the workspace it is in already, `name`
+     * moves it to another folder.
+     */
+    async moveDocument(
+      documentId: string,
+      workspaceId: string,
+      options: { name?: string } = {}
+    ): Promise<DocumentSummary> {
+      return (
+        await contract.move({ params: { documentId }, body: { workspaceId, name: options.name } })
+      ).document
+    },
+    /** Renames the last folder of `path` in every document name under it; answers how many changed. */
+    async renameFolder(workspaceId: string, path: string[], name: string): Promise<number> {
+      return (await contract.renameFolder({ params: { workspaceId }, body: { path, name } })).count
+    },
+    /** Puts every live document under the folder in Trash, or none; answers how many went. */
+    async trashFolder(workspaceId: string, path: string[]): Promise<number> {
+      return (await contract.trashFolder({ params: { workspaceId }, body: { path } })).count
     },
     async deleteDocument(documentId: string): Promise<void> {
       await contract.remove({ params: { documentId } })

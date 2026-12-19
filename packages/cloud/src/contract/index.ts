@@ -202,6 +202,13 @@ export {
   trashSchema,
   moveDocumentSchema,
   type MoveDocumentInput,
+  CLOUD_FOLDER_PATH_MAX_DEPTH,
+  renameFolderSchema,
+  type RenameFolderInput,
+  trashFolderSchema,
+  type TrashFolderInput,
+  folderChangeSchema,
+  type FolderChange,
   trashedDocumentSchema,
   type TrashedDocument,
   updateDocumentSchema,
@@ -239,6 +246,15 @@ export {
   type RequestImageUploadsInput,
   type WorkspaceUsage
 } from './documents'
+export {
+  FOLDER_SEPARATOR,
+  containsFolderSeparator,
+  isUnder,
+  joinFolderName,
+  nameParts,
+  splitFolderName,
+  type FolderName
+} from './folders'
 export {
   acceptDocumentInvitationSchema,
   cloudUserProfileSchema,

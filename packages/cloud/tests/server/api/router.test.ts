@@ -37,6 +37,7 @@ function services() {
         publish: notUsed
       },
       cleanupExpiredUploads: async () => 0,
+      folders: { rename: async () => 0, trash: async () => 0 },
       list: async () => [],
       listShared: async () => [],
       trash: { list: async () => [], restore: notUsed, purge: notUsed },

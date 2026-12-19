@@ -18,6 +18,7 @@ import {
   DocumentInTrashError,
   DocumentNotFoundError
 } from '#cloud/server/documents/errors'
+import { createDocumentFolders } from '#cloud/server/documents/folders'
 import {
   createDocumentImages,
   currentImageUsage,
@@ -92,6 +93,7 @@ async function holdsDocumentId(
  */
 function documentChanges(input: UpdateDocumentInput): DocumentUpdate {
   const changes: DocumentUpdate = {}
+  if (input.name !== undefined) changes.name = input.name
   if (input.description !== undefined) changes.description = input.description || null
   if (input.license !== undefined) changes.license = input.license
   if (input.credits !== undefined) {
@@ -120,6 +122,7 @@ export function createDocumentService(
     options
   })
   const mover = createDocumentMove(database, objects, quota, options)
+  const folders = createDocumentFolders(database)
   /** Links for images a live room names, by checksum. */
   async function imageLinksOf(documentId: string, checksums: string[]) {
     const expiresAt = new Date(Date.now() + DOWNLOAD_LIFETIME_MS)
@@ -163,8 +166,29 @@ export function createDocumentService(
     }
   }
 
+  /** Sets what an editor may change besides the file, the name included. */
+  async function updateDocument(
+    userId: string,
+    documentId: string,
+    input: UpdateDocumentInput
+  ): Promise<void> {
+    const access = await resolveDocumentAccess(database, userId, documentId)
+    if (!access) throw new DocumentNotFoundError()
+    if (!canEditDocument(access)) throw new DocumentForbiddenError()
+    const changes = documentChanges(input)
+    if (isEmptyObject(changes)) return
+    await database
+      .updateTable('document')
+      .set(changes)
+      .where('id', '=', documentId)
+      .where('deletedAt', 'is', null)
+      .execute()
+  }
+
   return {
     libraries,
+    /** Renaming and trashing the documents under a folder, which is a prefix of their names. */
+    folders,
     async cleanupExpiredUploads(now = new Date()): Promise<number> {
       const result = await cleanup.cleanupExpiredUploads({
         batchSize: 100,
@@ -262,26 +286,35 @@ export function createDocumentService(
      * Sets what an editor may change besides the file. It is not an edit of the document's
      * contents, so its last change and version stay as they were.
      */
-    async update(userId: string, documentId: string, input: UpdateDocumentInput): Promise<void> {
-      const access = await resolveDocumentAccess(database, userId, documentId)
-      if (!access) throw new DocumentNotFoundError()
-      if (!canEditDocument(access)) throw new DocumentForbiddenError()
-      const changes = documentChanges(input)
-      if (isEmptyObject(changes)) return
-      await database
-        .updateTable('document')
-        .set(changes)
-        .where('id', '=', documentId)
-        .where('deletedAt', 'is', null)
-        .execute()
-    },
+    update: updateDocument,
 
     /**
      * Moves the document to another workspace the person may create in, for its owner and the
      * administrators of its workspace: its ID, history, comments, grants, and share links stay.
      */
-    move(userId: string, documentId: string, workspaceId: string): Promise<DocumentSummary> {
-      return mover.move(userId, documentId, workspaceId)
+    async move(
+      userId: string,
+      documentId: string,
+      workspaceId: string,
+      name?: string
+    ): Promise<DocumentSummary> {
+      if (name !== undefined) {
+        // A new name inside the workspace the document is in is a move to another folder: a rename.
+        const current = await database
+          .selectFrom('document')
+          .select(['workspaceId', 'name'])
+          .where('id', '=', documentId)
+          .where('deletedAt', 'is', null)
+          .where('disabledAt', 'is', null)
+          .executeTakeFirst()
+        if (current?.workspaceId === workspaceId && current.name !== name) {
+          await updateDocument(userId, documentId, { name })
+          const row = await getDocumentSummaryRow(database, documentId)
+          if (!row) throw new DocumentNotFoundError()
+          return documentSummary(row)
+        }
+      }
+      return mover.move(userId, documentId, workspaceId, name)
     },
 
     async remove(userId: string, documentId: string): Promise<void> {

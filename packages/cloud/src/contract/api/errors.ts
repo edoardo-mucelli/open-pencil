@@ -21,6 +21,7 @@ export const CLOUD_API_ERROR_STATUS = {
   slug_conflict: 409,
   library_taken: 409,
   document_not_movable: 409,
+  folder_not_trashable: 403,
   invalid_upload: 422,
   wrong_document_kind: 422,
   invalid_enrollment_transition: 409,
@@ -56,6 +57,12 @@ export const DOCUMENT_ERRORS = {
   invalid_upload: {},
   purge_failed: {}
 } satisfies ErrorMap
+
+/**
+ * What the routes changing a folder may answer besides a document's errors: a name the change
+ * would leave too long, and a folder holding a document the person may not delete.
+ */
+export const FOLDER_ERRORS = { invalid_request: {}, folder_not_trashable: {} } satisfies ErrorMap
 
 /** What a library route may answer besides a document's errors. */
 export const LIBRARY_ERRORS = { library_taken: {} } satisfies ErrorMap

@@ -126,6 +126,23 @@ describe('personal access tokens', () => {
         })
       )
     ).toMatchObject({ status: 401 })
+    // Renaming or trashing a folder changes many documents at once, so it takes a session too.
+    expect(
+      await outcome(
+        byToken(token).documents.renameFolder({
+          params: { workspaceId: crypto.randomUUID() },
+          body: { path: ['Folder'], name: 'Renamed' }
+        })
+      )
+    ).toMatchObject({ status: 401 })
+    expect(
+      await outcome(
+        byToken(token).documents.trashFolder({
+          params: { workspaceId: crypto.randomUUID() },
+          body: { path: ['Folder'] }
+        })
+      )
+    ).toMatchObject({ status: 401 })
     expect(await outcome(byToken(token).session.session())).toBe('ok')
     expect((await send('/api/auth/api-key/list', { token })).status).toBe(404)
     expect(
