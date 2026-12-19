@@ -30,12 +30,45 @@ function classify(node: RootOperationNode): QueryEvent {
   }
 }
 
-/** Records, in order, what each statement of a database does, locks a transaction takes included. */
+/**
+ * The most values any list of a statement names, such as the IDs of an `in`, leaving out the
+ * list of a `not in`, which a statement cannot split into batches.
+ */
+function widestList(node: unknown): number {
+  if (Array.isArray(node)) return Math.max(0, ...node.map(widestList))
+  if (typeof node !== 'object' || node === null) return 0
+  if (
+    'kind' in node &&
+    node.kind === 'BinaryOperationNode' &&
+    'operator' in node &&
+    typeof node.operator === 'object' &&
+    node.operator !== null &&
+    'operator' in node.operator &&
+    node.operator.operator === 'not in'
+  ) {
+    return 'leftOperand' in node ? widestList(node.leftOperand) : 0
+  }
+  const own =
+    'values' in node &&
+    Array.isArray(node.values) &&
+    'kind' in node &&
+    (node.kind === 'ValueListNode' || node.kind === 'PrimitiveValueListNode')
+      ? node.values.length
+      : 0
+  return Math.max(own, ...Object.values(node).map(widestList))
+}
+
+/**
+ * Records, in order, what each statement of a database does, locks a transaction takes included,
+ * and the longest list of values any statement names.
+ */
 export function createQueryRecorder() {
   const events: QueryEvent[] = []
+  let widest = 0
   const plugin: KyselyPlugin = {
     transformQuery({ node }) {
       events.push(classify(node))
+      widest = Math.max(widest, widestList(node))
       return node
     },
     transformResult: async ({ result }) => result
@@ -43,8 +76,12 @@ export function createQueryRecorder() {
   return {
     plugin,
     events,
+    get widest() {
+      return widest
+    },
     clear() {
       events.length = 0
+      widest = 0
     }
   }
 }

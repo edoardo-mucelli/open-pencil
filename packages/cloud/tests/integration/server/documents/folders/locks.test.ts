@@ -89,6 +89,8 @@ describe('changes to the folders of a workspace', () => {
         )
       ).toEqual(both)
       expect(await locksOf(() => context.move(flyer, archive, clients))).toEqual(both)
+      // Whichever way it goes, so that two moves in opposite directions meet at the same lock.
+      expect(await locksOf(() => context.move(flyer, studio, null))).toEqual(both)
     } finally {
       await context.runtime.close()
     }
