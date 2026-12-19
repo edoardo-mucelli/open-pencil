@@ -153,4 +153,13 @@ describe('the folders shown above an open document’s name', () => {
     await settle()
     expect(trail.value).toEqual(['Archive'])
   })
+
+  test('go when the workspace it moved to cannot be read', async () => {
+    const { binding, trail } = shownTrail([['Product'], new TypeError('Failed to fetch')])
+    await settle()
+
+    binding.value = { ...summary, containerId: 'brand' }
+    await settle()
+    expect(trail.value).toEqual([])
+  })
 })

@@ -42,7 +42,8 @@ async function readServerTrail(current: StorageDocumentBinding): Promise<string[
  * The folders the open Cloud document is in, for its title to show above its name. Read when the
  * document or its place changes and when Home moves, renames or trashes things, never as the
  * document is saved or renamed, since a read lists the whole workspace. Empty without a signed-in
- * server; a read that fails leaves the folders last shown, as the document has not moved. `read`
+ * server. A read that fails leaves the folders last shown when the document is still in the same
+ * workspace; after a move to another one it clears them, since those folders are not there. `read`
  * stands in for the server in tests.
  */
 export function useCloudFolderTrail(
@@ -52,7 +53,7 @@ export function useCloudFolderTrail(
   const trail = shallowRef<string[]>([])
   let reading = 0
 
-  async function refresh(documentChanged: boolean): Promise<void> {
+  async function refresh(documentChanged: boolean, moved = false): Promise<void> {
     const current = binding()
     const asked = ++reading
     // The folders shown belong to another document, so they go at once, read or not.
@@ -62,6 +63,8 @@ export function useCloudFolderTrail(
     try {
       names = await read(current)
     } catch {
+      // Folders of the workspace the document left are not where it is now.
+      if (moved && asked === reading) trail.value = []
       return
     }
     if (asked === reading) trail.value = names
@@ -80,7 +83,8 @@ export function useCloudFolderTrail(
         : null
     },
     // The same document in another workspace, as after a move, keeps its folders until it is read.
-    (next, previous) => void refresh(next?.[0] !== previous?.[0]),
+    (next, previous) =>
+      void refresh(next?.[0] !== previous?.[0], next?.[3] !== previous?.[3] && previous != null),
     { immediate: true }
   )
   tryOnScopeDispose(
