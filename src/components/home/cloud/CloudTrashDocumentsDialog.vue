@@ -46,16 +46,19 @@ const failures = computed(() =>
     :description="t.trashManyDescription"
     @submit="emit('confirm')"
   >
-    <p v-if="progress" role="status" class="text-xs text-muted">
-      {{ t.trashProgress({ current: progress.current, total: progress.total }) }}
-    </p>
-    <template v-if="state.kind === 'partial'">
-      <AppAlert
-        tone="error"
-        :heading="t.trashManyFailedHeading(state.failed.length)"
-        :description="t.batchPartialDescription"
-      />
-      <CloudBatchFailures :items="failures" />
+    <!-- Only progress or what failed fills the body; before that the dialog just asks. -->
+    <template v-if="progress || state.kind === 'partial'" #default>
+      <p v-if="progress" role="status" class="text-xs text-muted">
+        {{ t.trashProgress({ current: progress.current, total: progress.total }) }}
+      </p>
+      <template v-if="state.kind === 'partial'">
+        <AppAlert
+          tone="error"
+          :heading="t.trashManyFailedHeading(state.failed.length)"
+          :description="t.batchPartialDescription"
+        />
+        <CloudBatchFailures :items="failures" />
+      </template>
     </template>
     <template #footer>
       <AppDialogCancel :disabled="working" />

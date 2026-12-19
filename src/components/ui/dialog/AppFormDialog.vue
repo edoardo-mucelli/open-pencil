@@ -66,7 +66,8 @@ function submit() {
   >
     <AppDialogHeader :heading="heading" :description="description" :close-label="closeLabel" />
     <form ref="form" novalidate class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
-      <AppDialogBody :ui="{ body: 'flex flex-col gap-3' }">
+      <!-- A dialog that only asks, with nothing to fill in, has no body, as AppConfirmationDialog. -->
+      <AppDialogBody v-if="$slots.default || error" :ui="{ body: 'flex flex-col gap-3' }">
         <slot />
         <AppAlert
           v-if="error"
