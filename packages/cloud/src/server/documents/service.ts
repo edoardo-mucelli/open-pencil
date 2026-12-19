@@ -2,6 +2,7 @@ import type {
   CreateDocumentInput,
   DocumentDownload,
   DocumentSummary,
+  MoveDocumentsInput,
   SharedDocument,
   UpdateDocumentInput
 } from '#cloud/contract'
@@ -18,7 +19,7 @@ import {
   DocumentInTrashError,
   DocumentNotFoundError
 } from '#cloud/server/documents/errors'
-import { createDocumentFolders } from '#cloud/server/documents/folders'
+import { createDocumentFolders } from '#cloud/server/documents/folders/service'
 import {
   createDocumentImages,
   currentImageUsage,
@@ -122,7 +123,7 @@ export function createDocumentService(
     options
   })
   const mover = createDocumentMove(database, objects, quota, options)
-  const folders = createDocumentFolders(database)
+  const folders = createDocumentFolders(database, mover)
   /** Links for images a live room names, by checksum. */
   async function imageLinksOf(documentId: string, checksums: string[]) {
     const expiresAt = new Date(Date.now() + DOWNLOAD_LIFETIME_MS)
@@ -187,7 +188,7 @@ export function createDocumentService(
 
   return {
     libraries,
-    /** Renaming and trashing the documents under a folder, which is a prefix of their names. */
+    /** The folders of a workspace's documents: listing, making, renaming, moving, and Trash. */
     folders,
     async cleanupExpiredUploads(now = new Date()): Promise<number> {
       const result = await cleanup.cleanupExpiredUploads({
@@ -289,32 +290,58 @@ export function createDocumentService(
     update: updateDocument,
 
     /**
-     * Moves the document to another workspace the person may create in, for its owner and the
-     * administrators of its workspace: its ID, history, comments, grants, and share links stay.
+     * Puts the document in a folder of a workspace, or at its top. In the workspace it is in, that
+     * is for whoever may edit it; another workspace the person may create in takes it, for its
+     * owner and the administrators of its workspace, with its ID, history, comments, grants, and
+     * share links.
      */
     async move(
       userId: string,
       documentId: string,
       workspaceId: string,
-      name?: string
+      folderId: string | null
     ): Promise<DocumentSummary> {
-      if (name !== undefined) {
-        // A new name inside the workspace the document is in is a move to another folder: a rename.
-        const current = await database
-          .selectFrom('document')
-          .select(['workspaceId', 'name'])
-          .where('id', '=', documentId)
-          .where('deletedAt', 'is', null)
-          .where('disabledAt', 'is', null)
-          .executeTakeFirst()
-        if (current?.workspaceId === workspaceId && current.name !== name) {
-          await updateDocument(userId, documentId, { name })
-          const row = await getDocumentSummaryRow(database, documentId)
-          if (!row) throw new DocumentNotFoundError()
-          return documentSummary(row)
-        }
+      const current = await database
+        .selectFrom('document')
+        .select('workspaceId')
+        .where('id', '=', documentId)
+        .where('deletedAt', 'is', null)
+        .where('disabledAt', 'is', null)
+        .executeTakeFirst()
+      if (!current) throw new DocumentNotFoundError()
+      const [moved] =
+        current.workspaceId === workspaceId
+          ? await folders.place(userId, workspaceId, [documentId], folderId)
+          : await mover.move({
+              userId,
+              sourceWorkspaceId: current.workspaceId,
+              targetWorkspaceId: workspaceId,
+              documents: async () => [documentId],
+              folderId
+            })
+      if (!moved) throw new DocumentNotFoundError()
+      return moved
+    },
+
+    /**
+     * Puts documents of a workspace in a folder of a workspace, or at its top, all of them or none,
+     * by the rules `move` holds each one to.
+     */
+    async moveMany(
+      userId: string,
+      workspaceId: string,
+      input: MoveDocumentsInput
+    ): Promise<DocumentSummary[]> {
+      if (input.workspaceId === workspaceId) {
+        return folders.place(userId, workspaceId, input.documentIds, input.folderId)
       }
-      return mover.move(userId, documentId, workspaceId, name)
+      return mover.move({
+        userId,
+        sourceWorkspaceId: workspaceId,
+        targetWorkspaceId: input.workspaceId,
+        documents: async () => input.documentIds,
+        folderId: input.folderId
+      })
     },
 
     async remove(userId: string, documentId: string): Promise<void> {

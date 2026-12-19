@@ -122,35 +122,43 @@ describe('personal access tokens', () => {
       await outcome(
         byToken(token).documents.move({
           params: { documentId: crypto.randomUUID() },
-          body: { workspaceId: crypto.randomUUID() }
+          body: { workspaceId: crypto.randomUUID(), folderId: null }
         })
       )
     ).toMatchObject({ status: 401 })
-    // Renaming, moving, or trashing a folder changes many documents at once, so it takes a session too.
     expect(
       await outcome(
-        byToken(token).documents.renameFolder({
+        byToken(token).documents.moveMany({
           params: { workspaceId: crypto.randomUUID() },
-          body: { path: ['Folder'], name: 'Renamed' }
+          body: {
+            documentIds: [crypto.randomUUID()],
+            workspaceId: crypto.randomUUID(),
+            folderId: null
+          }
         })
       )
     ).toMatchObject({ status: 401 })
-    expect(
-      await outcome(
+    // Folders are a session's too: an app neither reads nor changes them, which moves many documents at once.
+    const workspaceId = crypto.randomUUID()
+    const folderId = crypto.randomUUID()
+    for (const call of [
+      () => byToken(token).documents.listFolders({ params: { workspaceId } }),
+      () =>
+        byToken(token).documents.createFolder({
+          params: { workspaceId },
+          body: { name: 'Folder', parentId: null }
+        }),
+      () =>
+        byToken(token).documents.renameFolder({ params: { folderId }, body: { name: 'Renamed' } }),
+      () =>
         byToken(token).documents.moveFolder({
-          params: { workspaceId: crypto.randomUUID() },
-          body: { path: ['Folder'], to: ['Elsewhere'] }
-        })
-      )
-    ).toMatchObject({ status: 401 })
-    expect(
-      await outcome(
-        byToken(token).documents.trashFolder({
-          params: { workspaceId: crypto.randomUUID() },
-          body: { path: ['Folder'] }
-        })
-      )
-    ).toMatchObject({ status: 401 })
+          params: { folderId },
+          body: { workspaceId, parentId: null }
+        }),
+      () => byToken(token).documents.trashFolder({ params: { folderId } })
+    ]) {
+      expect(await outcome(call())).toMatchObject({ status: 401 })
+    }
     expect(await outcome(byToken(token).session.session())).toBe('ok')
     expect((await send('/api/auth/api-key/list', { token })).status).toBe(404)
     expect(

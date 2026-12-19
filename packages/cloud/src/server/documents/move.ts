@@ -2,7 +2,6 @@ import type { DocumentSummary } from '#cloud/contract'
 import { workspaceRoleCan } from '#cloud/server/auth/access-control'
 import type { CloudDatabase } from '#cloud/server/db'
 import {
-  canEditDocument,
   canMoveDocument,
   resolveDocumentAccess,
   type AccessDatabase
@@ -23,7 +22,7 @@ import {
   workspaceStoredBytes,
   type StorageQuotaService
 } from '#cloud/server/quota'
-import { chunk, uniq } from 'es-toolkit'
+import { chunk, isEqual, uniq } from 'es-toolkit'
 import type { Kysely, Transaction } from 'kysely'
 
 type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
@@ -31,29 +30,55 @@ type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
 /** How many rows one insert carries, well under a statement's limit of parameters. */
 const INSERT_BATCH = 500
 
-/** How many times a move starts over when the document's images change under its plan. */
+/** How many times a move starts over when the documents' images change under its plan. */
 const MOVE_ATTEMPTS = 3
 
 /** How many checksums one query names, well under a statement's limit of parameters. */
 const CHECKSUM_BATCH = 1000
 
-/** What happens to an image the document uses when it moves, found before the move starts. */
+/** What happens to an image the documents use when they move, found before the move starts. */
 type ImagePlan =
   /** The target workspace holds this image already. */
   | { kind: 'reuse' }
-  /** Only this document uses it in the source workspace, so its row and file move as they are. */
+  /** Only the moving documents use it in the source workspace, so its row and file move as they are. */
   | { kind: 'rehome' }
   /** Others use it there, so the target got its own file, which `storageObjectId` names. */
   | { kind: 'copy'; storageObjectId: string }
 
-type MovePlan = {
+/**
+ * What moves from one workspace to another, all together or not at all: documents, and with a
+ * folder its rows, which `alongside` changes in the same transaction.
+ */
+export type MoveRequest = {
+  userId: string
   sourceWorkspaceId: string
+  targetWorkspaceId: string
+  /**
+   * The documents that go, each in the source workspace: a list the request names, or what a
+   * folder holds. Read when the move is planned and again in its transaction, which starts over
+   * when they differ.
+   */
+  documents(executor: Executor): Promise<string[]>
+  /** The folder of the target they land in, null for its top; left out, each keeps its folder. */
+  folderId?: string | null
+  /** More changes inside the move's transaction, once the documents are in the target. */
+  alongside?(transaction: Transaction<CloudDatabase>): Promise<void>
+  /**
+   * What a document's own refusal becomes, such as the refusal of the folder holding it: one the
+   * person may not take out, or that cannot leave now. By default it stays as it is.
+   */
+  refusal?(cause: Error): Error
+}
+
+type MovePlan = {
+  /** The documents the plan is for, sorted, so the transaction locks them in one order. */
+  documentIds: string[]
   /** The most the target workspace's owner may hold, or null for no limit. */
   maximumBytes: number | null
   images: Map<string, ImagePlan>
 }
 
-/** The plan no longer fits the document, which a save or a release changed meanwhile. */
+/** The plan no longer fits the documents, which a save or a release changed meanwhile. */
 class StalePlanError extends Error {
   override readonly name = 'StalePlanError'
 }
@@ -70,20 +95,24 @@ async function readByChecksum<T>(
   return rows
 }
 
-/** The checksums of every image the document's revisions use, and of their covers. */
-async function documentImageChecksums(executor: Executor, documentId: string): Promise<string[]> {
+/** The checksums of every image the documents' revisions use, and of their covers. */
+async function documentImageChecksums(
+  executor: Executor,
+  documentIds: string[]
+): Promise<string[]> {
+  if (documentIds.length === 0) return []
   const images = await executor
     .selectFrom('revisionImage')
     .innerJoin('documentRevision', 'documentRevision.id', 'revisionImage.revisionId')
     .select('revisionImage.checksum')
     .distinct()
-    .where('documentRevision.documentId', '=', documentId)
+    .where('documentRevision.documentId', 'in', documentIds)
     .execute()
   const covers = await executor
     .selectFrom('documentRevision')
     .select('coverChecksum')
     .distinct()
-    .where('documentId', '=', documentId)
+    .where('documentId', 'in', documentIds)
     .where('coverChecksum', 'is not', null)
     .execute()
   return uniq([
@@ -92,10 +121,13 @@ async function documentImageChecksums(executor: Executor, documentId: string): P
   ])
 }
 
-/** Which of `checksums` another document of the workspace uses, as an image or as a cover. */
+/**
+ * Which of `checksums` a document of the workspace other than the moving ones uses, as an image or
+ * as a cover. Only documents that use images reach it, so `documentIds` is never empty here.
+ */
 async function checksumsUsedElsewhere(
   executor: Executor,
-  input: { workspaceId: string; documentId: string; checksums: string[] }
+  input: { workspaceId: string; documentIds: string[]; checksums: string[] }
 ): Promise<Set<string>> {
   const used = new Set<string>()
   const images = await readByChecksum(input.checksums, (batch) =>
@@ -106,7 +138,7 @@ async function checksumsUsedElsewhere(
       .distinct()
       .where('revisionImage.workspaceId', '=', input.workspaceId)
       .where('revisionImage.checksum', 'in', batch)
-      .where('documentRevision.documentId', '!=', input.documentId)
+      .where('documentRevision.documentId', 'not in', input.documentIds)
       .execute()
   )
   for (const row of images) used.add(row.checksum)
@@ -117,7 +149,7 @@ async function checksumsUsedElsewhere(
       .select('documentRevision.coverChecksum')
       .distinct()
       .where('document.workspaceId', '=', input.workspaceId)
-      .where('document.id', '!=', input.documentId)
+      .where('document.id', 'not in', input.documentIds)
       .where('documentRevision.coverChecksum', 'in', batch)
       .execute()
   )
@@ -126,9 +158,10 @@ async function checksumsUsedElsewhere(
 }
 
 /**
- * Moving a document to another workspace: it keeps its ID, revisions, versions, comments, grants,
- * and share links, and the images of its revisions follow it, since a workspace holds each image
- * once and a revision names the image of its document's workspace.
+ * Moving documents to another workspace: each keeps its ID, revisions, versions, comments, grants,
+ * and share links, and the images of their revisions follow them, since a workspace holds each
+ * image once and a revision names the image of its document's workspace. Every change of
+ * `document.workspace_id` goes through `move`, one document or many.
  */
 export function createDocumentMove(
   database: Kysely<CloudDatabase>,
@@ -171,37 +204,43 @@ export function createDocumentMove(
     if (upload) throw new DocumentNotMovableError('An upload of the document is not finished')
   }
 
-  /** What the person may do: take the document out of its workspace, create in the target, and rename. */
-  async function assertAllowed(
-    executor: AccessDatabase,
-    userId: string,
-    documentId: string,
-    targetWorkspaceId: string,
-    renames: boolean
-  ): Promise<void> {
-    const access = await resolveDocumentAccess(executor, userId, documentId)
-    if (!access) throw new DocumentNotFoundError()
-    if (!(await canMoveDocument(executor, userId, documentId))) throw new DocumentForbiddenError()
-    // Taking a new name is a rename, which whoever may edit the document may do.
-    if (renames && !canEditDocument(access)) throw new DocumentForbiddenError()
-    const role = await workspaceRole(executor, userId, targetWorkspaceId)
+  /**
+   * What the person may do in the target: create documents there, and put them in its folder,
+   * which must be live; in the transaction the folder's row holds until the move ends.
+   */
+  async function assertTarget(executor: Executor, request: MoveRequest): Promise<void> {
+    if (request.sourceWorkspaceId === request.targetWorkspaceId) {
+      throw new DocumentNotMovableError('The documents are in that workspace already')
+    }
+    const role = await workspaceRole(executor, request.userId, request.targetWorkspaceId)
     if (!role) throw new DocumentNotFoundError()
     if (!workspaceRoleCan(role, { document: ['create'] })) throw new DocumentForbiddenError()
+    if (!request.folderId) return
+    let folder = executor
+      .selectFrom('documentFolder')
+      .select('id')
+      .where('id', '=', request.folderId)
+      .where('workspaceId', '=', request.targetWorkspaceId)
+      .where('deletedAt', 'is', null)
+    if (executor.isTransaction) folder = folder.forShare()
+    if (!(await folder.executeTakeFirst())) throw new DocumentNotFoundError()
   }
 
   /**
-   * Checks the move and decides what becomes of each image, copying the files the target needs
-   * of its own. A copy's row is written at once, so a move that fails leaves a file nothing
-   * refers to, which the object sweep deletes (`unreferencedObject`).
+   * Whether the person may take a document out of the source workspace, which must hold it live,
+   * and whether it can leave now.
    */
-  async function plan(
-    userId: string,
-    documentId: string,
-    targetWorkspaceId: string,
-    renames: boolean
-  ): Promise<MovePlan> {
-    await assertAllowed(database, userId, documentId, targetWorkspaceId, renames)
-    const document = await database
+  async function assertDocument(
+    executor: AccessDatabase,
+    request: MoveRequest,
+    documentId: string
+  ): Promise<void> {
+    const access = await resolveDocumentAccess(executor, request.userId, documentId)
+    if (!access) throw new DocumentNotFoundError()
+    if (!(await canMoveDocument(executor, request.userId, documentId))) {
+      throw new DocumentForbiddenError()
+    }
+    const document = await executor
       .selectFrom('document')
       .select('workspaceId')
       .where('id', '=', documentId)
@@ -210,12 +249,35 @@ export function createDocumentMove(
       .where('purgedAt', 'is', null)
       .where('cleanupClaimId', 'is', null)
       .executeTakeFirst()
-    if (!document) throw new DocumentNotFoundError()
-    const sourceWorkspaceId = document.workspaceId
-    if (sourceWorkspaceId === targetWorkspaceId) {
-      throw new DocumentNotMovableError('The document is in that workspace already')
+    if (document?.workspaceId !== request.sourceWorkspaceId) throw new DocumentNotFoundError()
+    await assertMovable(executor, documentId, request.sourceWorkspaceId)
+  }
+
+  /** Runs `work`, turning a document's refusal into the request's own. */
+  async function refusing<T>(request: MoveRequest, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work()
+    } catch (error) {
+      const refused =
+        error instanceof DocumentNotFoundError ||
+        error instanceof DocumentForbiddenError ||
+        error instanceof DocumentNotMovableError
+      throw refused && request.refusal ? request.refusal(error) : error
     }
-    await assertMovable(database, documentId, sourceWorkspaceId)
+  }
+
+  /**
+   * Checks the move and decides what becomes of each image, copying the files the target needs
+   * of its own. A copy's row is written at once, so a move that fails leaves a file nothing
+   * refers to, which the object sweep deletes (`unreferencedObject`).
+   */
+  async function plan(request: MoveRequest): Promise<MovePlan> {
+    const { sourceWorkspaceId, targetWorkspaceId } = request
+    await assertTarget(database, request)
+    const documentIds = uniq(await request.documents(database)).toSorted()
+    await refusing(request, async () => {
+      for (const documentId of documentIds) await assertDocument(database, request, documentId)
+    })
 
     const owners = await database
       .selectFrom('workspace')
@@ -225,13 +287,14 @@ export function createDocumentMove(
     const ownerOf = (workspaceId: string) => owners.find((row) => row.id === workspaceId)?.ownerId
     // Another owner's allowance grows by the move, so one holding all of theirs takes none.
     if (
+      documentIds.length > 0 &&
       ownerOf(sourceWorkspaceId) !== ownerOf(targetWorkspaceId) &&
       (await storageLimitReached(database, options.policy, { workspaceId: targetWorkspaceId }))
     ) {
       throw new StorageQuotaExceededError('The owner holds their whole storage allowance')
     }
 
-    const checksums = await documentImageChecksums(database, documentId)
+    const checksums = await documentImageChecksums(database, documentIds)
     const held = new Set(
       (
         await readByChecksum(checksums, (batch) =>
@@ -247,7 +310,7 @@ export function createDocumentMove(
     const missing = checksums.filter((checksum) => !held.has(checksum))
     const shared = await checksumsUsedElsewhere(database, {
       workspaceId: sourceWorkspaceId,
-      documentId,
+      documentIds,
       checksums: missing
     })
     const sources = await readByChecksum(missing, (batch) =>
@@ -290,27 +353,24 @@ export function createDocumentMove(
       images.set(source.checksum, { kind: 'copy', storageObjectId })
     }
     return {
-      sourceWorkspaceId,
+      documentIds,
       maximumBytes: await storageMaximumBytes(database, options.policy, targetWorkspaceId),
       images
     }
   }
 
   /**
-   * Moves the images of the document's revisions to the target workspace's rows, as the plan
-   * says; the document is locked, and the plan starts over when it no longer fits.
+   * Moves the images of the documents' revisions to the target workspace's rows, as the plan
+   * says; the documents are locked, and the plan starts over when it no longer fits.
    */
   async function moveImages(
     transaction: Transaction<CloudDatabase>,
-    input: {
-      documentId: string
-      sourceWorkspaceId: string
-      targetWorkspaceId: string
-      plan: MovePlan
-    }
+    request: MoveRequest,
+    movePlan: MovePlan
   ): Promise<void> {
-    const { documentId, sourceWorkspaceId, targetWorkspaceId } = input
-    const checksums = await documentImageChecksums(transaction, documentId)
+    const { sourceWorkspaceId, targetWorkspaceId } = request
+    const { documentIds } = movePlan
+    const checksums = await documentImageChecksums(transaction, documentIds)
     // Lock both workspaces' rows, so a save, a release, or another move waits for this one.
     const sourceRows = await readByChecksum(checksums, (batch) =>
       transaction
@@ -337,14 +397,14 @@ export function createDocumentMove(
     const sourceRowOf = new Map(sourceRows.map((row) => [row.checksum, row.storageObjectId]))
     const shared = await checksumsUsedElsewhere(transaction, {
       workspaceId: sourceWorkspaceId,
-      documentId,
+      documentIds,
       checksums
     })
     const created: { checksum: string; storageObjectId: string }[] = []
     const rehomed: { checksum: string; storageObjectId: string }[] = []
     for (const checksum of checksums) {
       if (held.has(checksum)) continue
-      const planned = input.plan.images.get(checksum)
+      const planned = movePlan.images.get(checksum)
       const storageObjectId = sourceRowOf.get(checksum)
       // An image no workspace row holds has nothing to move.
       if (!planned && storageObjectId === undefined) continue
@@ -363,7 +423,7 @@ export function createDocumentMove(
     const revisions = transaction
       .selectFrom('documentRevision')
       .select('documentRevision.id')
-      .where('documentRevision.documentId', '=', documentId)
+      .where('documentRevision.documentId', 'in', documentIds)
 
     for (const batch of chunk(created, INSERT_BATCH)) {
       await transaction
@@ -450,37 +510,42 @@ export function createDocumentMove(
       .execute()
   }
 
-  async function commit(
-    userId: string,
-    documentId: string,
-    targetWorkspaceId: string,
-    movePlan: MovePlan,
-    name: string | undefined
-  ): Promise<DocumentSummary> {
-    return database.transaction().execute(async (transaction) => {
-      // Saves, deletions, and cleanup of the document wait for the move, or it for them.
-      const locked = await transaction
-        .selectFrom('document')
-        .select(['workspaceId', 'deletedAt', 'disabledAt', 'purgedAt', 'cleanupClaimId'])
-        .where('id', '=', documentId)
-        .forUpdate()
-        .executeTakeFirst()
-      if (
-        !locked ||
-        locked.deletedAt ||
-        locked.disabledAt ||
-        locked.purgedAt ||
-        locked.cleanupClaimId
-      ) {
+  /** Holds the documents until the transaction ends, and checks they are still where the plan found them. */
+  async function lockDocuments(
+    transaction: Transaction<CloudDatabase>,
+    request: MoveRequest,
+    documentIds: string[]
+  ): Promise<void> {
+    if (documentIds.length === 0) return
+    const locked = await transaction
+      .selectFrom('document')
+      .select(['id', 'workspaceId', 'deletedAt', 'disabledAt', 'purgedAt', 'cleanupClaimId'])
+      .where('id', 'in', documentIds)
+      .orderBy('id')
+      .forUpdate()
+      .execute()
+    for (const documentId of documentIds) {
+      const row = locked.find((entry) => entry.id === documentId)
+      if (!row || row.deletedAt || row.disabledAt || row.purgedAt || row.cleanupClaimId) {
         throw new DocumentNotFoundError()
       }
-      if (locked.workspaceId === targetWorkspaceId) {
-        throw new DocumentNotMovableError('The document is in that workspace already')
-      }
-      if (locked.workspaceId !== movePlan.sourceWorkspaceId) throw new StalePlanError()
-      const sourceWorkspaceId = movePlan.sourceWorkspaceId
-      await assertAllowed(transaction, userId, documentId, targetWorkspaceId, name !== undefined)
-      await assertMovable(transaction, documentId, sourceWorkspaceId)
+      if (row.workspaceId !== request.sourceWorkspaceId) throw new StalePlanError()
+    }
+  }
+
+  async function commit(request: MoveRequest, movePlan: MovePlan): Promise<DocumentSummary[]> {
+    const { sourceWorkspaceId, targetWorkspaceId } = request
+    return database.transaction().execute(async (transaction) => {
+      const documentIds = uniq(await request.documents(transaction)).toSorted()
+      if (!isEqual(documentIds, movePlan.documentIds)) throw new StalePlanError()
+      // Saves, deletions, and cleanup of the documents wait for the move, or it for them.
+      await refusing(request, () => lockDocuments(transaction, request, documentIds))
+      await assertTarget(transaction, request)
+      await refusing(request, async () => {
+        for (const documentId of documentIds) {
+          await assertDocument(transaction, request, documentId)
+        }
+      })
 
       // The owners' allowance locks, as a reservation holds them while it counts.
       const owners = await quota.lockOwnersInTransaction(transaction, [
@@ -490,19 +555,21 @@ export function createDocumentMove(
       const sourceBefore = await workspaceStoredBytes(transaction, sourceWorkspaceId)
       const targetBefore = await workspaceStoredBytes(transaction, targetWorkspaceId)
 
-      await moveImages(transaction, {
-        documentId,
-        sourceWorkspaceId,
-        targetWorkspaceId,
-        plan: movePlan
-      })
-      // The document's changes stay as they were: moving it is no edit of its contents. A new name
-      // lands with the move, so a move that is refused leaves the name as it was.
-      await transaction
-        .updateTable('document')
-        .set({ workspaceId: targetWorkspaceId, ...(name === undefined ? {} : { name }) })
-        .where('id', '=', documentId)
-        .execute()
+      if (documentIds.length > 0) {
+        await moveImages(transaction, request, movePlan)
+        // The documents' changes stay as they were: moving them is no edit of their contents. Their
+        // rooms end, so no editor keeps a room, or its tickets, from the workspace they left.
+        await transaction
+          .updateTable('document')
+          .set({
+            workspaceId: targetWorkspaceId,
+            collaborationEpoch: (expression) => expression('collaborationEpoch', '+', 1),
+            ...(request.folderId === undefined ? {} : { folderId: request.folderId })
+          })
+          .where('id', 'in', documentIds)
+          .execute()
+      }
+      await request.alongside?.(transaction)
 
       const sourceChange =
         (await workspaceStoredBytes(transaction, sourceWorkspaceId)) - sourceBefore
@@ -522,35 +589,38 @@ export function createDocumentMove(
       await changeUsage(transaction, sourceWorkspaceId, sourceChange)
       await changeUsage(transaction, targetWorkspaceId, targetChange)
 
-      const row = await getDocumentSummaryRow(transaction, documentId)
-      if (!row) throw new DocumentNotFoundError()
-      return documentSummary(row)
+      const summaries: DocumentSummary[] = []
+      for (const documentId of documentIds) {
+        const row = await getDocumentSummaryRow(transaction, documentId)
+        if (!row) throw new DocumentNotFoundError()
+        summaries.push(documentSummary(row))
+      }
+      return summaries
     })
   }
 
   return {
     /**
-     * Moves the document to another workspace of the person's. The files it needs there are
-     * copied before the move, outside its transaction, which takes the document's lock and
-     * starts over from the plan when a save changed the images meanwhile. A name given is taken in
-     * the same transaction.
+     * Moves documents to another workspace of the person's, all of them or none. The files they
+     * need there are copied before the move, outside its transaction, which locks the documents
+     * and starts over from a new plan when a save changed their images, or what the request
+     * names changed, meanwhile. Answers the documents as they are in the target.
      */
-    async move(
-      userId: string,
-      documentId: string,
-      targetWorkspaceId: string,
-      name?: string
-    ): Promise<DocumentSummary> {
+    async move(request: MoveRequest): Promise<DocumentSummary[]> {
       for (let attempt = 1; ; attempt++) {
-        const movePlan = await plan(userId, documentId, targetWorkspaceId, name !== undefined)
+        const movePlan = await plan(request)
         try {
-          return await commit(userId, documentId, targetWorkspaceId, movePlan, name)
+          return await commit(request, movePlan)
         } catch (error) {
           if (!(error instanceof StalePlanError)) throw error
           if (attempt >= MOVE_ATTEMPTS) {
-            throw new DocumentNotMovableError('The document kept changing while it moved', {
-              cause: error
-            })
+            const refusal = new DocumentNotMovableError(
+              'The documents kept changing while they moved',
+              {
+                cause: error
+              }
+            )
+            throw request.refusal ? request.refusal(refusal) : refusal
           }
         }
       }

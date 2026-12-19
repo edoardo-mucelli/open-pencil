@@ -9,6 +9,7 @@ export const uuidParamSchema = v.pipe(v.string(), v.uuid(), v.toLowerCase())
 
 export const documentParamsSchema = v.object({ documentId: uuidParamSchema })
 export const workspaceParamsSchema = v.object({ workspaceId: uuidParamSchema })
+export const folderParamsSchema = v.object({ folderId: uuidParamSchema })
 /** A route parameter the server takes as text, such as a user ID, which is not a UUID column. */
 const textParamSchema = v.pipe(v.string(), v.minLength(1))
 

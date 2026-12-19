@@ -1,7 +1,5 @@
 import * as v from 'valibot'
 
-import { containsFolderSeparator } from './folders'
-
 export const CLOUD_PROTOCOL_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
 
 export const checksumSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9+/]{43}=$/))
@@ -156,7 +154,9 @@ export const documentSummarySchema = v.object({
    * The library the document was last published as, which its workspace lists; listings say, and
    * servers from before libraries say none.
    */
-  library: v.optional(v.nullable(publishedLibraryNameSchema))
+  library: v.optional(v.nullable(publishedLibraryNameSchema)),
+  /** The folder of its workspace it is in; none at the top, and from servers before folders. */
+  folderId: v.optional(v.nullable(v.pipe(v.string(), v.uuid())), null)
 })
 export type DocumentSummary = v.InferOutput<typeof documentSummarySchema>
 
@@ -253,7 +253,7 @@ export const CLOUD_COVER_MAX_BYTES = 8 * 1024 * 1024
  * or an empty list.
  */
 export const updateDocumentSchema = v.object({
-  /** A new name, which is also its place among the folders its prefix spells; no new revision. */
+  /** A new name, which takes no new revision. */
   name: v.optional(createDocumentSchema.entries.name),
   description: v.optional(
     v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(CLOUD_DOCUMENT_DESCRIPTION_MAX_LENGTH)))
@@ -263,56 +263,65 @@ export const updateDocumentSchema = v.object({
 })
 export type UpdateDocumentInput = v.InferOutput<typeof updateDocumentSchema>
 
+/** A row's ID in lowercase, so the server compares the IDs a request names as the database does. */
+const uuidSchema = v.pipe(v.string(), v.uuid(), v.toLowerCase())
+
+/** A folder to put something in, or null for the workspace's top level. */
+const folderPlaceSchema = v.nullable(uuidSchema)
+
 /**
- * The workspace a document moves to, which keeps its ID, history, comments, and shares, and the
- * name it takes there. The workspace it is in already with a different name is a move to another
- * folder, which only renames it.
+ * Where a document goes: a workspace, and a folder of it or its top level. In the workspace it is
+ * in, only its folder changes; another workspace takes the document with its ID, history,
+ * comments, and shares.
  */
 export const moveDocumentSchema = v.object({
-  workspaceId: v.pipe(v.string(), v.uuid()),
-  name: v.optional(createDocumentSchema.entries.name)
+  workspaceId: uuidSchema,
+  folderId: folderPlaceSchema
 })
 export type MoveDocumentInput = v.InferOutput<typeof moveDocumentSchema>
 
-/** The most folders deep a path may name. */
-export const CLOUD_FOLDER_PATH_MAX_DEPTH = 16
+/** The most documents one request moves together. */
+export const CLOUD_MOVE_DOCUMENTS_MAX = 100
 
-/** One folder's name: a document name that does not spell a deeper folder. */
-const folderNameSchema = v.pipe(
-  createDocumentSchema.entries.name,
-  v.check((name) => !containsFolderSeparator(name), 'A folder name may not contain " / "')
-)
+/** Documents of one workspace that go together to a workspace and a folder of it, or none of them. */
+export const moveDocumentsSchema = v.object({
+  documentIds: v.pipe(v.array(uuidSchema), v.minLength(1), v.maxLength(CLOUD_MOVE_DOCUMENTS_MAX)),
+  ...moveDocumentSchema.entries
+})
+export type MoveDocumentsInput = v.InferOutput<typeof moveDocumentsSchema>
 
-/** The folders from the top down that lead to a folder; at least one. */
-const folderPathSchema = v.pipe(
-  v.array(folderNameSchema),
-  v.minLength(1),
-  v.maxLength(CLOUD_FOLDER_PATH_MAX_DEPTH)
-)
+/** A folder's name: as a document's, and a `/` in it is only a character. */
+const folderNameSchema = createDocumentSchema.entries.name
 
-/** Renames the last folder of `path` to `name`, in every document name under it. */
-export const renameFolderSchema = v.object({ path: folderPathSchema, name: folderNameSchema })
+/** A folder of a workspace's documents, inside its parent or at the top when `parentId` is null. */
+export const documentFolderSchema = v.object({
+  id: uuidSchema,
+  parentId: v.nullable(uuidSchema),
+  name: v.string(),
+  createdAt: v.string(),
+  updatedAt: v.string()
+})
+export type DocumentFolder = v.InferOutput<typeof documentFolderSchema>
+
+/** A new folder, inside `parentId` or at the workspace's top level. */
+export const createFolderSchema = v.object({ name: folderNameSchema, parentId: folderPlaceSchema })
+export type CreateFolderInput = v.InferOutput<typeof createFolderSchema>
+
+export const renameFolderSchema = v.object({ name: folderNameSchema })
 export type RenameFolderInput = v.InferOutput<typeof renameFolderSchema>
 
 /**
- * Moves the folder at `path` into the folder `to`, which is the workspace's top level when empty:
- * every document name under it swaps its `path` prefix for `to` and the folder's own name.
+ * Where a folder goes: inside `parentId` of a workspace, or its top level. Another workspace takes
+ * the folders inside it and every live document in them too.
  */
-export const moveFolderSchema = v.object({
-  path: folderPathSchema,
-  to: v.pipe(v.array(folderNameSchema), v.maxLength(CLOUD_FOLDER_PATH_MAX_DEPTH))
-})
+export const moveFolderSchema = v.object({ workspaceId: uuidSchema, parentId: folderPlaceSchema })
 export type MoveFolderInput = v.InferOutput<typeof moveFolderSchema>
 
-/** The folder whose live documents go to Trash. */
-export const trashFolderSchema = v.object({ path: folderPathSchema })
-export type TrashFolderInput = v.InferOutput<typeof trashFolderSchema>
-
-/** How many documents a folder route changed. */
-export const folderChangeSchema = v.object({
+/** How many documents went to Trash with a folder. */
+export const folderTrashSchema = v.object({
   count: v.pipe(v.number(), v.integer(), v.minValue(0))
 })
-export type FolderChange = v.InferOutput<typeof folderChangeSchema>
+export type FolderTrash = v.InferOutput<typeof folderTrashSchema>
 
 export const createUploadSchema = v.object({
   baseRevisionId: v.nullable(v.pipe(v.string(), v.uuid())),

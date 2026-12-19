@@ -105,6 +105,7 @@ export async function listSharedDocuments(
       'document.version',
       'document.createdAt',
       'document.updatedAt',
+      'document.folderId',
       'workspace.name as workspaceName',
       'documentGrant.permission',
       'documentGrant.createdAt as sharedAt',

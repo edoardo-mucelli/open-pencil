@@ -6,34 +6,42 @@ import {
   commitImageUploadsSchema,
   commitUploadSchema,
   createDocumentSchema,
+  createFolderSchema,
   createUploadSchema,
   documentAccessSchema,
   documentDownloadSchema,
+  documentFolderSchema,
   documentImageLinkSchema,
   documentSummarySchema,
-  folderChangeSchema,
+  folderTrashSchema,
   imageUploadOfferSchema,
   moveDocumentSchema,
+  moveDocumentsSchema,
   moveFolderSchema,
   objectUploadSchema,
   renameFolderSchema,
   requestImageLinksSchema,
   requestImageUploadsSchema,
-  trashFolderSchema,
   sharedDocumentSchema,
   trashSchema,
   updateDocumentSchema,
   workspaceUsageSchema
 } from '../documents'
 import { DOCUMENT_ERRORS, FOLDER_ERRORS, MOVE_ERRORS } from './errors'
-import { documentParamsSchema, uploadParamsSchema, workspaceParamsSchema } from './params'
+import {
+  documentParamsSchema,
+  folderParamsSchema,
+  uploadParamsSchema,
+  workspaceParamsSchema
+} from './params'
 import { at } from './route'
 
 const route = oc.errors(DOCUMENT_ERRORS)
 
 const documentResultSchema = v.object({ document: documentSummarySchema })
+const folderResultSchema = v.object({ folder: documentFolderSchema })
 
-/** Documents: listing and creating them, Trash, downloads, uploads, and their images. */
+/** Documents: listing and creating them, folders, Trash, downloads, uploads, and their images. */
 export const documentsContract = {
   listShared: route
     .meta(openapi({ method: 'GET', path: '/shared-documents' }))
@@ -65,21 +73,35 @@ export const documentsContract = {
     .meta(at('POST', '/documents/{documentId}/move'))
     .input(v.object({ params: documentParamsSchema, body: moveDocumentSchema }))
     .output(documentResultSchema),
+  moveMany: route
+    .errors(MOVE_ERRORS)
+    .meta(at('POST', '/workspaces/{workspaceId}/documents/move'))
+    .input(v.object({ params: workspaceParamsSchema, body: moveDocumentsSchema }))
+    .output(v.object({ documents: v.array(documentSummarySchema) })),
+  listFolders: route
+    .meta(at('GET', '/workspaces/{workspaceId}/folders'))
+    .input(v.object({ params: workspaceParamsSchema }))
+    .output(v.object({ folders: v.array(documentFolderSchema) })),
+  createFolder: route
+    .errors(FOLDER_ERRORS)
+    .meta(at('POST', '/workspaces/{workspaceId}/folders', { successStatus: 201 }))
+    .input(v.object({ params: workspaceParamsSchema, body: createFolderSchema }))
+    .output(folderResultSchema),
   renameFolder: route
     .errors(FOLDER_ERRORS)
-    .meta(at('POST', '/workspaces/{workspaceId}/folders/rename'))
-    .input(v.object({ params: workspaceParamsSchema, body: renameFolderSchema }))
-    .output(folderChangeSchema),
+    .meta(at('PATCH', '/folders/{folderId}'))
+    .input(v.object({ params: folderParamsSchema, body: renameFolderSchema }))
+    .output(folderResultSchema),
   moveFolder: route
     .errors(FOLDER_ERRORS)
-    .meta(at('POST', '/workspaces/{workspaceId}/folders/move'))
-    .input(v.object({ params: workspaceParamsSchema, body: moveFolderSchema }))
-    .output(folderChangeSchema),
+    .meta(at('POST', '/folders/{folderId}/move'))
+    .input(v.object({ params: folderParamsSchema, body: moveFolderSchema }))
+    .output(folderResultSchema),
   trashFolder: route
     .errors(FOLDER_ERRORS)
-    .meta(at('POST', '/workspaces/{workspaceId}/folders/trash'))
-    .input(v.object({ params: workspaceParamsSchema, body: trashFolderSchema }))
-    .output(folderChangeSchema),
+    .meta(at('POST', '/folders/{folderId}/trash'))
+    .input(v.object({ params: folderParamsSchema }))
+    .output(folderTrashSchema),
   remove: route
     .meta(at('DELETE', '/documents/{documentId}', { successStatus: 204 }))
     .input(v.object({ params: documentParamsSchema })),

@@ -8,6 +8,7 @@ import { nameProblem, nameWithLeaf, renamedFolderName } from '@/app/home/folders
 import { storageLocationOf, type StorageLocation } from '@/app/integrations/storage'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
 
+import { folderAtPath } from './folder-path'
 import { followNames } from './follow'
 import { serverClient } from './move'
 
@@ -62,29 +63,30 @@ export async function renameCloudDocument(input: {
   return { ok: true }
 }
 
-/** Renames the last folder of `path` in every document name under it. */
+/** Renames the server's folder at `path`. */
 export async function renameCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'renameFolder'> | null
+  client: Pick<CloudAPIClient, 'listFolders' | 'renameFolder'> | null
   location: StorageLocation
   path: string[]
   name: string
-}): Promise<Outcome<{ count: number }>> {
+}): Promise<Outcome> {
   const { client, location, path, name } = input
   const workspaceId = location.containerId
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
-  let count: number
   try {
-    count = await client.renameFolder(workspaceId, path, name)
+    const folderId = await folderAtPath(client, workspaceId, path)
+    if (!folderId) return { ok: false, failure: 'unavailable' }
+    await client.renameFolder(folderId, name)
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }
   await followNames(location, (copy) => renamedFolderName(copy.name, path, name))
-  return { ok: true, count }
+  return { ok: true }
 }
 
-/** Puts every live document under the folder in Trash, or none. */
+/** Puts the server's folder at `path` in Trash with every live document in it, or none. */
 export async function trashCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'trashFolder'> | null
+  client: Pick<CloudAPIClient, 'listFolders' | 'trashFolder'> | null
   location: StorageLocation
   path: string[]
 }): Promise<Outcome<{ count: number }>> {
@@ -92,7 +94,9 @@ export async function trashCloudFolder(input: {
   const workspaceId = location.containerId
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
   try {
-    const count = await client.trashFolder(workspaceId, path)
+    const folderId = await folderAtPath(client, workspaceId, path)
+    if (!folderId) return { ok: false, failure: 'unavailable' }
+    const count = await client.trashFolder(folderId)
     emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
     return { ok: true, count }
   } catch (error) {
@@ -172,7 +176,8 @@ export function useCloudOrganize(options: {
       return
     }
     if (request.kind === 'new-folder') {
-      // The server stores no folders: a new one is remembered here until a document is in it.
+      // Home lists folders from document names still: a new one is remembered here, and a move
+      // into it makes it on the server.
       options.empty.add([...request.parent, name])
       nameOpen.value = false
       options.changed()

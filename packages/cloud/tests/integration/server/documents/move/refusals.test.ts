@@ -156,17 +156,10 @@ describe('refusing to move a document', () => {
     }
   })
 
-  test('refuses a document that is in the target already, gone, or taken down', async () => {
+  test('refuses a document that is gone or taken down', async () => {
     const context = await moveApp()
     try {
       const { api } = context
-      const documentId = await context.create('Poster')
-      await context.save(documentId)
-      expect(await outcome(context.move(documentId, context.studio))).toEqual({
-        status: 409,
-        code: 'document_not_movable'
-      })
-
       const disabled = await context.create('Disabled')
       await context.runtime.database
         .updateTable('document')
@@ -295,7 +288,10 @@ describe('refusing to move a document', () => {
       const api = contractClient(gallery)
       expect(
         await outcome(
-          api.documents.move({ params: { documentId }, body: { workspaceId: context.archive } })
+          api.documents.move({
+            params: { documentId },
+            body: { workspaceId: context.archive, folderId: null }
+          })
         )
       ).toEqual({ status: 409, code: 'document_not_movable' })
       // Documents outside the gallery move as ever, into it too.
@@ -304,7 +300,7 @@ describe('refusing to move a document', () => {
         await outcome(
           api.documents.move({
             params: { documentId: archived },
-            body: { workspaceId: context.studio }
+            body: { workspaceId: context.studio, folderId: null }
           })
         )
       ).toBe('ok')

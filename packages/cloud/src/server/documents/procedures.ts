@@ -6,9 +6,11 @@ import {
   DocumentInTrashError,
   DocumentKindMismatchError,
   DocumentNotFoundError,
-  DocumentNameInvalidError,
   DocumentNotMovableError,
   DocumentPurgeFailedError,
+  FolderMoveInvalidError,
+  FolderNameTakenError,
+  FolderNotMovableError,
   FolderNotTrashableError,
   UploadInvalidError
 } from '#cloud/server/documents/errors'
@@ -25,8 +27,10 @@ function documentErrorCode(error: unknown): CloudAPIErrorCode | null {
   if (error instanceof DocumentConflictError) return 'revision_conflict'
   if (error instanceof DocumentInTrashError) return 'document_in_trash'
   if (error instanceof DocumentNotMovableError) return 'document_not_movable'
-  if (error instanceof DocumentNameInvalidError) return 'invalid_request'
   if (error instanceof FolderNotTrashableError) return 'folder_not_trashable'
+  if (error instanceof FolderNotMovableError) return 'folder_not_movable'
+  if (error instanceof FolderNameTakenError) return 'folder_name_taken'
+  if (error instanceof FolderMoveInvalidError) return 'folder_move_invalid'
   if (error instanceof StorageQuotaExceededError) return 'storage_quota_exceeded'
   // Reported where cleanup failed, so the request handler doesn't report it again.
   if (error instanceof DocumentPurgeFailedError) return 'purge_failed'
@@ -84,21 +88,30 @@ export function createDocumentProcedures(service: DocumentService) {
         context.actor.userId,
         input.params.documentId,
         input.body.workspaceId,
-        input.body.name
+        input.body.folderId
       )
     })),
-    renameFolder: documents.renameFolder.handler(async ({ context, input }) => ({
-      count: await service.folders.rename(
+    moveMany: documents.moveMany.handler(async ({ context, input }) => ({
+      documents: await service.moveMany(context.actor.userId, input.params.workspaceId, input.body)
+    })),
+    listFolders: documents.listFolders.handler(async ({ context, input }) => ({
+      folders: await service.folders.list(context.actor.userId, input.params.workspaceId)
+    })),
+    createFolder: documents.createFolder.handler(async ({ context, input }) => ({
+      folder: await service.folders.create(
         context.actor.userId,
         input.params.workspaceId,
         input.body
       )
     })),
+    renameFolder: documents.renameFolder.handler(async ({ context, input }) => ({
+      folder: await service.folders.rename(context.actor.userId, input.params.folderId, input.body)
+    })),
     moveFolder: documents.moveFolder.handler(async ({ context, input }) => ({
-      count: await service.folders.move(context.actor.userId, input.params.workspaceId, input.body)
+      folder: await service.folders.move(context.actor.userId, input.params.folderId, input.body)
     })),
     trashFolder: documents.trashFolder.handler(async ({ context, input }) => ({
-      count: await service.folders.trash(context.actor.userId, input.params.workspaceId, input.body)
+      count: await service.folders.trash(context.actor.userId, input.params.folderId)
     })),
     remove: documents.remove.handler(async ({ context, input }) => {
       await service.remove(context.actor.userId, input.params.documentId)

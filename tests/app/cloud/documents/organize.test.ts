@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { CloudAPIError } from '@open-pencil/cloud/client'
+import type { DocumentFolder } from '@open-pencil/cloud/contract'
 
 import {
   ORGANIZE_FAILURE_MESSAGES,
@@ -19,6 +20,14 @@ const location = { providerId: PROVIDER, profileId: 'official', containerId: 'de
 const elsewhere = { providerId: PROVIDER, profileId: 'official', containerId: 'brand' }
 
 const refusal = (status: number, code?: string) => new CloudAPIError('refused', status, code)
+
+/** A folder the server stores, its ID being its name in lower case. */
+function serverFolder(name: string, parentId: string | null = null): DocumentFolder {
+  return { id: name.toLowerCase(), parentId, name, createdAt: '', updatedAt: '' }
+}
+
+/** The server's folders of every workspace: Product, with Archive inside. */
+const listFolders = async () => [serverFolder('Product'), serverFolder('Archive', 'product')]
 
 describe('why a rename or a folder’s Trash failed', () => {
   test('tells the server’s refusals apart', () => {
@@ -114,20 +123,21 @@ describe('renaming in a workspace', () => {
     await keep('b', 'Product / Archive / Summary')
     await keep('c', 'Brand / Logo')
     await keep('d', 'Product / Roadmap', elsewhere)
-    const asked: [string, string[], string][] = []
+    const asked: [string, string][] = []
     const result = await renameCloudFolder({
       client: {
-        renameFolder: async (workspaceId, path, name) => {
-          asked.push([workspaceId, path, name])
-          return 2
+        listFolders,
+        renameFolder: async (folderId, name) => {
+          asked.push([folderId, name])
+          return serverFolder(name)
         }
       },
       location,
       path: ['Product'],
       name: 'Work'
     })
-    expect(result).toEqual({ ok: true, count: 2 })
-    expect(asked).toEqual([['design', ['Product'], 'Work']])
+    expect(result).toEqual({ ok: true })
+    expect(asked).toEqual([['product', 'Work']])
     expect((await store.getMeta('a'))?.name).toBe('Work / Roadmap')
     expect((await store.getMeta('b'))?.name).toBe('Work / Archive / Summary')
     expect((await store.getMeta('c'))?.name).toBe('Brand / Logo')
@@ -137,6 +147,7 @@ describe('renaming in a workspace', () => {
   test('a name that would be too long is explained', async () => {
     const result = await renameCloudFolder({
       client: {
+        listFolders,
         renameFolder: async () => {
           throw refusal(400, 'invalid_request')
         }
@@ -151,19 +162,28 @@ describe('renaming in a workspace', () => {
   test('a folder goes to Trash with how many documents went', async () => {
     const events: (string | undefined)[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
+    const asked: string[] = []
     const result = await trashCloudFolder({
-      client: { trashFolder: async () => 3 },
+      client: {
+        listFolders,
+        trashFolder: async (folderId) => {
+          asked.push(folderId)
+          return 3
+        }
+      },
       location,
-      path: ['Product']
+      path: ['Product', 'Archive']
     })
     stop()
     expect(result).toEqual({ ok: true, count: 3 })
+    expect(asked).toEqual(['archive'])
     expect(events).toEqual(['design'])
   })
 
   test('a folder with a document the person cannot delete moves none', async () => {
     const result = await trashCloudFolder({
       client: {
+        listFolders,
         trashFolder: async () => {
           throw refusal(403, 'folder_not_trashable')
         }
@@ -174,7 +194,7 @@ describe('renaming in a workspace', () => {
     expect(result).toEqual({ ok: false, failure: 'not-trashable' })
   })
 
-  test('without a signed-in client or a workspace nothing is asked', async () => {
+  test('without a signed-in client, a workspace, or the folder nothing is asked', async () => {
     expect(
       await renameCloudDocument({ client: null, documentId: 'a', location, name: 'B' })
     ).toEqual({ ok: false, failure: 'unavailable' })
@@ -184,10 +204,24 @@ describe('renaming in a workspace', () => {
     })
     expect(
       await trashCloudFolder({
-        client: { trashFolder: async () => 1 },
+        client: { listFolders, trashFolder: async () => 1 },
         location: { providerId: PROVIDER, profileId: 'official' },
-        path: ['A']
+        path: ['Product']
       })
     ).toEqual({ ok: false, failure: 'unavailable' })
+    let asked = false
+    const renameFolder = async () => {
+      asked = true
+      return serverFolder('B')
+    }
+    expect(
+      await renameCloudFolder({
+        client: { listFolders, renameFolder },
+        location,
+        path: ['Archive'],
+        name: 'B'
+      })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+    expect(asked).toBe(false)
   })
 })

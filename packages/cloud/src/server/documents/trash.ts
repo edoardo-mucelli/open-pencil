@@ -10,6 +10,7 @@ import * as v from 'valibot'
 
 import { trashedDocumentAllows } from './access'
 import { DocumentForbiddenError, DocumentNotFoundError, DocumentPurgeFailedError } from './errors'
+import { reviveFolder } from './folders/tree'
 import { markPurged } from './purge'
 
 const uuidSchema = v.pipe(v.string(), v.uuid())
@@ -133,14 +134,23 @@ export function createDocumentTrash(
       })
     },
 
-    /** Puts a document back where it was; it counted toward storage all along, so no quota check. */
+    /**
+     * Puts a document back where it was, its folder too when that went to Trash (`reviveFolder`);
+     * it counted toward storage all along, so no quota check.
+     */
     async restore(userId: string, documentId: string, now = new Date()): Promise<void> {
       await database.transaction().execute(async (transaction) => {
-        await lockInTrash(transaction, userId, documentId, now)
+        const { workspaceId, folderId } = await lockInTrash(transaction, userId, documentId, now)
         await transaction
           .updateTable('document')
           // Changed now, so devices that deleted it stop hiding it (see `reconcileStorageDocuments`).
-          .set({ deletedAt: null, deletedBy: null, updatedAt: now })
+          .set({
+            deletedAt: null,
+            deletedBy: null,
+            updatedAt: now,
+            folderId:
+              folderId === null ? null : await reviveFolder(transaction, workspaceId, folderId, now)
+          })
           .where('id', '=', documentId)
           .execute()
       })
@@ -175,17 +185,18 @@ export function createDocumentTrash(
 
   /**
    * Holds a document in Trash until the transaction ends: deleted, not forever, inside retention,
-   * and not being cleaned, by someone who may restore it; anything else is not found.
+   * and not being cleaned, by someone who may restore it; anything else is not found. Answers
+   * where it was.
    */
   async function lockInTrash(
     transaction: Transaction<CloudDatabase>,
     userId: string,
     documentId: string,
     now: Date
-  ): Promise<void> {
+  ): Promise<{ workspaceId: string; folderId: string | null }> {
     const document = await transaction
       .selectFrom('document')
-      .select(['deletedAt', 'purgedAt', 'cleanupClaimId'])
+      .select(['workspaceId', 'folderId', 'deletedAt', 'purgedAt', 'cleanupClaimId'])
       .where('id', '=', documentId)
       .forUpdate()
       .executeTakeFirst()
@@ -194,9 +205,14 @@ export function createDocumentTrash(
       document.purgedAt === null &&
       document.cleanupClaimId === null &&
       new Date(document.deletedAt) > retainedSince(now)
-    if (!inTrash || !(await trashedDocumentAllows(transaction, userId, documentId, 'delete'))) {
+    if (
+      !document ||
+      !inTrash ||
+      !(await trashedDocumentAllows(transaction, userId, documentId, 'delete'))
+    ) {
       throw new DocumentNotFoundError()
     }
+    return { workspaceId: document.workspaceId, folderId: document.folderId }
   }
 }
 

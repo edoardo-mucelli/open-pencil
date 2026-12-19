@@ -30,7 +30,7 @@ describe('moving a document to another workspace', () => {
 
       const moved = await context.move(documentId, context.archive)
 
-      expect(moved.document).toEqual({ ...before, workspaceId: context.archive })
+      expect(moved.document).toEqual({ ...before, workspaceId: context.archive, folderId: null })
       expect(await context.home(documentId)).toBe(context.archive)
       expect(
         (await api.documents.list({ params: { workspaceId: context.studio } })).documents
@@ -58,14 +58,14 @@ describe('moving a document to another workspace', () => {
           body: { secret: share.secret, checksums: [photo.checksum] }
         })
       ).toMatchObject({ images: [{ checksum: photo.checksum }] })
-      // Rooms stay as they are: no new epoch makes a tab drop what it has not saved.
+      // Its room ends, so no ticket from the workspace it left keeps it open.
       expect(
         await context.runtime.database
           .selectFrom('document')
           .select('collaborationEpoch')
           .where('id', '=', documentId)
           .executeTakeFirstOrThrow()
-      ).toEqual(epoch)
+      ).toEqual({ collaborationEpoch: epoch.collaborationEpoch + 1 })
     } finally {
       await context.runtime.close()
     }

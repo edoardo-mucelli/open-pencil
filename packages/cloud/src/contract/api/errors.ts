@@ -22,6 +22,9 @@ export const CLOUD_API_ERROR_STATUS = {
   library_taken: 409,
   document_not_movable: 409,
   folder_not_trashable: 403,
+  folder_not_movable: 403,
+  folder_name_taken: 409,
+  folder_move_invalid: 409,
   invalid_upload: 422,
   wrong_document_kind: 422,
   invalid_enrollment_transition: 409,
@@ -59,10 +62,16 @@ export const DOCUMENT_ERRORS = {
 } satisfies ErrorMap
 
 /**
- * What the routes changing a folder may answer besides a document's errors: a name the change
- * would leave too long, and a folder holding a document the person may not delete.
+ * What the routes changing a folder may answer besides a document's errors: a name a folder beside
+ * it has, a move into itself, below itself, or where it is, and a folder holding a document the
+ * person may not delete, or not take to another workspace.
  */
-export const FOLDER_ERRORS = { invalid_request: {}, folder_not_trashable: {} } satisfies ErrorMap
+export const FOLDER_ERRORS = {
+  folder_name_taken: {},
+  folder_move_invalid: {},
+  folder_not_trashable: {},
+  folder_not_movable: {}
+} satisfies ErrorMap
 
 /** What a library route may answer besides a document's errors. */
 export const LIBRARY_ERRORS = { library_taken: {} } satisfies ErrorMap

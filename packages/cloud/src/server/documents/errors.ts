@@ -33,11 +33,22 @@ export class UploadInvalidError extends Error {
 export class DocumentPurgeFailedError extends Error {
   override readonly name = 'DocumentPurgeFailedError'
 }
-/** A name a change would give a document is not one it may have, such as a folder rename that leaves it too long. */
-export class DocumentNameInvalidError extends Error {
-  override readonly name = 'DocumentNameInvalidError'
-}
 /** A folder holds a document the person may not delete, so none of its documents go to Trash. */
 export class FolderNotTrashableError extends Error {
   override readonly name = 'FolderNotTrashableError'
+}
+/**
+ * A folder holds a document that cannot go to another workspace, for a reason its cause gives, so
+ * nothing of it moves.
+ */
+export class FolderNotMovableError extends Error {
+  override readonly name = 'FolderNotMovableError'
+}
+/** A live folder beside it has that name already, whatever its case. */
+export class FolderNameTakenError extends Error {
+  override readonly name = 'FolderNameTakenError'
+}
+/** A folder cannot move into itself, below itself, or where it is already. */
+export class FolderMoveInvalidError extends Error {
+  override readonly name = 'FolderMoveInvalidError'
 }

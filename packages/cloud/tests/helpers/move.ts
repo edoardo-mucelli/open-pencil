@@ -199,8 +199,46 @@ export async function moveApp(
     return committed.document.currentRevisionId
   }
 
-  function move(documentId: string, workspaceId: string) {
-    return api.documents.move({ params: { documentId }, body: { workspaceId } })
+  function move(documentId: string, workspaceId: string, folderId: string | null = null) {
+    return api.documents.move({ params: { documentId }, body: { workspaceId, folderId } })
+  }
+
+  /** Makes a folder of the workspace, inside `parentId` or at its top. */
+  async function folder(
+    name: string,
+    parentId: string | null = null,
+    workspaceId = studio
+  ): Promise<string> {
+    return (await api.documents.createFolder({ params: { workspaceId }, body: { name, parentId } }))
+      .folder.id
+  }
+
+  /** Where a document is: its workspace, its folder, and whether it is in Trash. */
+  async function place(documentId: string) {
+    const row = await runtime.database
+      .selectFrom('document')
+      .select(['workspaceId', 'folderId', 'deletedAt', 'collaborationEpoch'])
+      .where('id', '=', documentId)
+      .executeTakeFirstOrThrow()
+    return {
+      workspaceId: row.workspaceId,
+      folderId: row.folderId,
+      trashed: row.deletedAt !== null,
+      epoch: row.collaborationEpoch
+    }
+  }
+
+  /** The workspace's folders as rows, those in Trash too, by ID. */
+  async function folderRows(workspaceId: string) {
+    return Object.fromEntries(
+      (
+        await runtime.database
+          .selectFrom('documentFolder')
+          .select(['id', 'parentId', 'name', 'deletedAt'])
+          .where('workspaceId', '=', workspaceId)
+          .execute()
+      ).map((row) => [row.id, { ...row, trashed: row.deletedAt !== null }])
+    )
   }
 
   async function home(documentId: string): Promise<string> {
@@ -269,6 +307,9 @@ export async function moveApp(
     create,
     save,
     move,
+    folder,
+    place,
+    folderRows,
     home,
     imageRows,
     usage,

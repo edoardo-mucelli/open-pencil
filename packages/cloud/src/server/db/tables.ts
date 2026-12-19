@@ -125,6 +125,23 @@ export interface DocumentTable {
   /** Set while a deployment administrator has taken the document down; see migration 032. */
   disabledAt: TimestampColumn | null
   disabledReason: Generated<string | null>
+  /** The folder it is in, none at its workspace's top; see migration 026. */
+  folderId: string | null
+}
+
+/**
+ * A folder of a workspace's documents, inside its parent or at the top; see migration 026. One in
+ * Trash keeps its row with `deletedAt`, so a document restored from Trash finds its way back.
+ */
+export interface DocumentFolderTable {
+  id: string
+  workspaceId: string
+  parentId: string | null
+  name: string
+  createdBy: string | null
+  createdAt: TimestampColumn
+  updatedAt: TimestampColumn
+  deletedAt: TimestampColumn | null
 }
 
 /** A report someone filed about a document shared with them by link; see migration 032. */
@@ -541,6 +558,7 @@ export interface CloudDatabase extends UsageTables {
   workspaceMember: WorkspaceMemberTable
   workspaceInvitation: WorkspaceInvitationTable
   document: DocumentTable
+  documentFolder: DocumentFolderTable
   storageObject: StorageObjectTable
   documentRevision: DocumentRevisionTable
   revisionImage: RevisionImageTable

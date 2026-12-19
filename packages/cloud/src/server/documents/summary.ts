@@ -13,7 +13,8 @@ export const SUMMARY_COLUMNS = [
   'currentRevisionId',
   'version',
   'createdAt',
-  'updatedAt'
+  'updatedAt',
+  'folderId'
 ] as const
 
 function toISOString(value: Date | string): string {

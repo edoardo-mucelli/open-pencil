@@ -6,6 +6,7 @@ import type {
   CreateUploadInput,
   DocumentAccess,
   DocumentDownload,
+  DocumentFolder,
   DocumentSummary,
   SharedDocument,
   TrashedDocument,
@@ -53,38 +54,69 @@ export function createDocumentRequests(
     async updateDocument(documentId: string, input: UpdateDocumentInput): Promise<void> {
       await contract.update({ params: { documentId }, body: input })
     },
-    /** Renames a document, which may move it to another folder: its name starts with the folders. */
     async renameDocument(documentId: string, name: string): Promise<void> {
       await contract.update({ params: { documentId }, body: { name } })
     },
     /**
-     * Moves a document to another workspace the person may create in, keeping its history and
-     * shares, and with `name` gives it that name there; with the workspace it is in already, `name`
-     * moves it to another folder.
+     * Puts a document in a folder of a workspace, or at its top with `folderId` null. Another
+     * workspace the person may create in takes it with its history and shares.
      */
     async moveDocument(
       documentId: string,
       workspaceId: string,
-      options: { name?: string } = {}
+      folderId: string | null
     ): Promise<DocumentSummary> {
-      return (
-        await contract.move({ params: { documentId }, body: { workspaceId, name: options.name } })
-      ).document
-    },
-    /** Renames the last folder of `path` in every document name under it; answers how many changed. */
-    async renameFolder(workspaceId: string, path: string[], name: string): Promise<number> {
-      return (await contract.renameFolder({ params: { workspaceId }, body: { path, name } })).count
+      return (await contract.move({ params: { documentId }, body: { workspaceId, folderId } }))
+        .document
     },
     /**
-     * Moves the folder at `path` into the folder `to` (the top level when empty), in every
-     * document name under it; answers how many changed.
+     * Puts documents of the workspace `fromWorkspaceId` in a folder of `workspaceId`, or at its
+     * top, all of them or none; at most `CLOUD_MOVE_DOCUMENTS_MAX` at once.
      */
-    async moveFolder(workspaceId: string, path: string[], to: string[]): Promise<number> {
-      return (await contract.moveFolder({ params: { workspaceId }, body: { path, to } })).count
+    async moveDocuments(
+      fromWorkspaceId: string,
+      documentIds: string[],
+      workspaceId: string,
+      folderId: string | null
+    ): Promise<DocumentSummary[]> {
+      return (
+        await contract.moveMany({
+          params: { workspaceId: fromWorkspaceId },
+          body: { documentIds, workspaceId, folderId }
+        })
+      ).documents
     },
-    /** Puts every live document under the folder in Trash, or none; answers how many went. */
-    async trashFolder(workspaceId: string, path: string[]): Promise<number> {
-      return (await contract.trashFolder({ params: { workspaceId }, body: { path } })).count
+    /** The live folders of a workspace, each naming its parent, none at the top. */
+    async listFolders(workspaceId: string): Promise<DocumentFolder[]> {
+      return (await contract.listFolders({ params: { workspaceId } })).folders
+    },
+    /** Makes a folder inside `parentId`, or at the workspace's top with null. */
+    async createFolder(
+      workspaceId: string,
+      name: string,
+      parentId: string | null
+    ): Promise<DocumentFolder> {
+      return (await contract.createFolder({ params: { workspaceId }, body: { name, parentId } }))
+        .folder
+    },
+    async renameFolder(folderId: string, name: string): Promise<DocumentFolder> {
+      return (await contract.renameFolder({ params: { folderId }, body: { name } })).folder
+    },
+    /**
+     * Moves a folder inside `parentId` of a workspace, or to its top with null; another workspace
+     * takes the folders below it and every live document in them too, or nothing moves.
+     */
+    async moveFolder(
+      folderId: string,
+      workspaceId: string,
+      parentId: string | null
+    ): Promise<DocumentFolder> {
+      return (await contract.moveFolder({ params: { folderId }, body: { workspaceId, parentId } }))
+        .folder
+    },
+    /** Puts the folder, the folders below it, and their live documents in Trash, or none; answers how many documents went. */
+    async trashFolder(folderId: string): Promise<number> {
+      return (await contract.trashFolder({ params: { folderId } })).count
     },
     async deleteDocument(documentId: string): Promise<void> {
       await contract.remove({ params: { documentId } })

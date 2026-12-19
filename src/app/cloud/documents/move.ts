@@ -32,6 +32,7 @@ import {
   type BatchProgress,
   type BatchSubject
 } from './batch'
+import { ensureFolderAtPath, folderAtPath } from './folder-path'
 import { followNames } from './follow'
 import { cloudServerDestinations } from './save'
 
@@ -117,12 +118,13 @@ async function followMove(
 }
 
 /**
- * Moves a Cloud document into a folder of a workspace of its server, `name` being the name it has
- * there, folders included, and keeping its history and shares. In its own workspace that is a
- * rename; elsewhere the document leaves the workspace it was in.
+ * Moves a Cloud document into the server's folder of a workspace that `name` spells, folders
+ * first, keeping its history and shares; elsewhere the document leaves the workspace it was in.
+ * Folders the server lacks there are made first. The server keeps the document's own name, the
+ * last part of `name`.
  */
 export async function moveCloudDocument(input: {
-  client: Pick<CloudAPIClient, 'moveDocument'> | null
+  client: Pick<CloudAPIClient, 'listFolders' | 'createFolder' | 'moveDocument'> | null
   documentId: string
   from: StorageLocation
   to: SaveDestination
@@ -131,36 +133,40 @@ export async function moveCloudDocument(input: {
   const { client, documentId, from, to, name } = input
   const workspaceId = to.location.containerId
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
+  const { path, leaf } = splitFolderName(name)
   try {
-    await client.moveDocument(documentId, workspaceId, { name })
+    const folderId = await ensureFolderAtPath(client, workspaceId, path)
+    await client.moveDocument(documentId, workspaceId, folderId)
   } catch (error) {
     return { ok: false, failure: moveFailureOf(error) }
   }
-  await followMove(documentId, from, to.location, name)
+  await followMove(documentId, from, to.location, leaf || name)
   return { ok: true }
 }
 
 /**
- * Moves the folder at `path` of a workspace into the folder `to` of it, in one call: every
- * document name under it follows, Trash too, and so do this device's copies.
+ * Moves the server's folder at `path` of a workspace into its folder at `to`, the top when empty
+ * and made first when the server lacks it, in one call, and this device's copies follow.
  */
 export async function moveCloudFolder(input: {
-  client: Pick<CloudAPIClient, 'moveFolder'> | null
+  client: Pick<CloudAPIClient, 'listFolders' | 'createFolder' | 'moveFolder'> | null
   location: StorageLocation
   path: string[]
   to: string[]
-}): Promise<{ ok: true; count: number } | { ok: false; failure: MoveFailure }> {
+}): Promise<{ ok: true } | { ok: false; failure: MoveFailure }> {
   const { client, location, path, to } = input
   const workspaceId = location.containerId
   if (!client || !workspaceId) return { ok: false, failure: 'unavailable' }
-  let count: number
   try {
-    count = await client.moveFolder(workspaceId, path, to)
+    const folderId = await folderAtPath(client, workspaceId, path)
+    if (!folderId) return { ok: false, failure: 'unavailable' }
+    const parentId = await ensureFolderAtPath(client, workspaceId, to)
+    await client.moveFolder(folderId, workspaceId, parentId)
   } catch (error) {
     return { ok: false, failure: moveFailureOf(error) }
   }
   await followNames(location, (copy) => movedFolderName(copy.name, path, to))
-  return { ok: true, count }
+  return { ok: true }
 }
 
 /** The signed-in client of a server, or null while the app cannot reach it as someone. */
