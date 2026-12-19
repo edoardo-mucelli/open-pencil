@@ -82,21 +82,39 @@ revision has its own object key.
 - Restoring or duplicating a version gives the new revision the same images. Compaction releases an
   image no kept revision uses once a day has passed since a save last asked for it: its bytes return
   to the workspace's usage and the object sweep deletes its file.
-- Moving a document, `POST /api/documents/:documentId/move` with `{ workspaceId }`
-  (`src/server/documents/move.ts`), changes only its `workspace_id`: it keeps its ID, revisions,
-  versions, comments, grants, and share links, and the keys of its files, which are opaque. It
-  needs the `purge` permission on the document and `document:create` in the target, takes a
-  session (no token route), and is refused for the same workspace, a document in Trash, deleted
-  forever, or taken down, an upload not yet committed or abandoned, a published library, and a
-  document of the community gallery. The images its revisions and covers use follow it: the
-  target's own copy is used when it holds the checksum, the workspace's row and file move as they
-  are when only this document used the image, and the bytes are copied to a new file otherwise,
-  made before the transaction so a failed move leaves only an unreferenced file for the object
-  sweep. One transaction, holding the document's lock and the owners' storage-allowance locks,
-  moves the rows and adds each workspace's change in `workspaceStoredBytes` to its recorded usage,
-  refusing a move that takes the target's owner past their plan. Rooms are not restarted, so
-  unsaved edits survive; people only the old workspace held lose access as their tickets lapse.
-- Folders are not a table: a document's folders are the prefix of its name split on ` / ` (`src/contract/folders.ts`), so a folder exists while a name starts with it and the database holds nothing more. `PATCH /api/documents/:documentId` takes a `name` (an edit of the document, no revision), `POST /api/documents/:documentId/move` takes an optional `name` that lands in the same transaction (with the workspace it is in already it is only a rename, needing `edit`), and three session-only routes change a whole folder in one transaction (`src/server/documents/folders.ts`): `POST /api/workspaces/:workspaceId/folders/rename` with `{ path, name }` (the last segment of `path` becomes `name` in every document not deleted forever, Trash included; needs `document:create`; answers `{ count }`), `POST /api/workspaces/:workspaceId/folders/move` with `{ path, to }` (the prefix `path` becomes `[...to, path.at(-1)]` in the same documents; `to` empty is the top level; refused with `invalid_request` when `to` is `path` or inside it, is the folder's parent already, or leaves a name too long) and `POST /api/workspaces/:workspaceId/folders/trash` with `{ path }` (every live document under it, refused with `folder_not_trashable` and nothing trashed when any is not the person's to edit and delete).
+- Folders are rows of `document_folder` (`workspace_id`, `parent_id`, `name`, `created_by`,
+  `deleted_at`), and a document names its folder in `document.folder_id`, null at the top
+  (`src/server/documents/folders/`). A folder and its parent share a workspace, a document's
+  folder is in its workspace, the tree has no cycles, and nothing live sits in a trashed folder.
+  `document_folder_workspace_id_parent_id_name_key` keeps live siblings' names unique ignoring
+  case; a name is trimmed text of 1 to 255 characters, ` / ` included. Folder routes take a
+  session (no token route) and answer `folder_name_taken`, `folder_move_invalid`,
+  `folder_not_movable`, and `folder_not_trashable`: `GET` and `POST
+  /api/workspaces/:workspaceId/folders` list a workspace's live folders (any member) and make one
+  (`document:create`), `PATCH /api/folders/:folderId` renames one, `POST
+  /api/folders/:folderId/move` with `{ workspaceId, parentId }` moves one, and `POST
+  /api/folders/:folderId/trash` puts its subtree and every live document in it in Trash, all or
+  none, each document needing `edit` and `delete` (a disabled one leaves for the top level), and
+  answers `{ count }`. Trashed folders stay as tombstones; restoring a document revives its
+  folder's chain, or uses a live folder of the same name now in its place (`reviveFolder`).
+- Moving documents, `POST /api/documents/:documentId/move` with `{ workspaceId, folderId }` or
+  `POST /api/workspaces/:workspaceId/documents/move` with up to 100 `documentIds`, keeps each
+  document's ID, revisions, versions, comments, grants, and share links, and the keys of its files,
+  which are opaque. Within the workspace it is only a change of `folder_id`, needing `edit` on each
+  document, with no new epoch. Into another workspace (`src/server/documents/move.ts`) it needs
+  `purge` on each document and `document:create` in the target, and is refused for a document in
+  Trash, deleted forever, or taken down, an upload not yet committed or abandoned, a published
+  library, and a document of the community gallery; a batch moves all or none. The images their
+  revisions and covers use follow them: the target's own copy is used when it holds the checksum,
+  the workspace's row and file move as they are when only the moved documents used the image, and
+  the bytes are copied to a new file otherwise, made before the transaction so a failed move leaves
+  only an unreferenced file for the object sweep. One transaction, holding the documents' locks and
+  the owners' storage-allowance locks, moves the rows, advances each document's collaboration
+  epoch so its room closes and tabs reconnect under the target's access, and adds each workspace's
+  change in `workspaceStoredBytes` to its recorded usage, refusing a move that takes the target's
+  owner past their plan. Moving a folder to another workspace is that same move for every live
+  document of its subtree (a refusal answers `folder_not_movable`), and in the same transaction its
+  folder rows change workspace; documents in Trash stay behind at the old workspace's top level.
 
 ### Version history
 

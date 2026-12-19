@@ -92,9 +92,15 @@ The document leaves the workspace's list and shows in the new one. It keeps its 
 
 The document's owner and the admins of the workspace it's in can move it, to any other workspace of the same server where you're an editor or admin. The list leaves out workspaces you can only view and the community gallery.
 
-The tree also lists the workspace the document is in, with the folder it sits in marked **Current location**, so the same dialog moves it between folders. A folder is how a document's name starts: `Product / Archive / Summary` is Summary in Archive in Product, to any depth. You never type that part yourself.
+The tree also lists the workspace the document is in, with the folder it sits in marked **Current location**, so the same dialog moves it between folders. Moving it between folders of its own workspace changes only where it sits: editors can do that for any document, and nobody's open tab notices.
 
-To rename a document, choose **Rename…** in its menu. Only its own name changes; it stays in its folder, and the editor's title shows the folders muted before it. A folder's **⋯** button or right-click offers **Rename…**, **New subfolder…**, and **Move to Trash…**, which asks first and says how many documents go to Trash, where they can be restored. A folder made before it holds a document shows **Empty** and is remembered in this browser only.
+Folders belong to their workspace and are kept on the server, so everyone in the workspace sees the same ones, nested to any depth. A folder's name is just its name, a slash included, and two folders side by side can't share a name, whatever the case of its letters. Editors and admins make, rename, and move folders; viewers see them.
+
+To rename a document, choose **Rename…** in its menu. Only its own name changes; it stays in its folder, and the editor's title shows the folders muted before it. A folder's **⋯** button or right-click offers **Rename…**, **New subfolder…**, and **Move to Trash…**, which asks first and says how many documents go to Trash, where they can be restored. Trash takes the whole folder or nothing: if it holds a document you aren't allowed to delete, nothing moves.
+
+Restoring a document whose folder went to Trash brings that folder back too, with the folders above it. If a folder with the same name has taken its place meanwhile, the document goes into that one.
+
+A folder can also move to another workspace, with its subfolders and every document in it, in one step. That takes the same rights as moving each of those documents, so it doesn't happen if any of them can't move; documents already in Trash stay behind and are restored at the top of the old workspace. Anyone who has one of the moved documents open is reconnected to it.
 
 A document can't be moved while it's published as a library, listed in the community gallery, or still uploading. It also can't move if the destination's owner has no storage left. The dialog says which, and nothing changes.
 
