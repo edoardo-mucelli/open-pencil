@@ -98,7 +98,7 @@
   "moveLoadingFolders": "正在加载文件夹…",
   "moveFoldersFailed": "无法加载文件夹",
   "moveNoMatches": "没有匹配的工作区或文件夹。",
-  "moveNoWorkspaces": "你在此服务器上的其他工作区中既不是编辑者也不是管理员。",
+  "moveNoWorkspaces": "你在此服务器上的任何工作区中既不是编辑者也不是管理员。",
   "moveFailedHeading": "无法移动文档",
   "moveNotMovable": "当文档作为库发布、列在社区图库中或仍在上传时，无法移动。请先取消发布或等待完成，然后重试。",
   "moveForbidden": "只有文档的所有者或工作区管理员可以移动它。",
@@ -117,6 +117,7 @@
   "moveBlocked": "不可用",
   "moveFolderFailedHeading": "无法移动文件夹",
   "batchPartialDescription": "其余文件已移动。关闭后可在新位置查看，列出的文件可以再试一次。",
+  "batchFailuresLabel": "失败的文件",
   "movedMany": {
     "many": "已移动 {count} 个文件。"
   },
@@ -129,7 +130,7 @@
   },
   "homeSelectionBar": "已选择的文件",
   "homeSelectionClear": "取消选择",
-  "homeSelected": "已选择",
+  "homeSelectionTrash": "移到回收站…",
   "homeSelectionLimit": {
     "many": "一次最多可选择 {count} 个文件。"
   },

@@ -98,7 +98,7 @@
   "moveLoadingFolders": "Wczytywanie folderów…",
   "moveFoldersFailed": "Nie udało się wczytać folderów",
   "moveNoMatches": "Żadna przestrzeń robocza ani folder nie pasuje.",
-  "moveNoWorkspaces": "Nie jesteś edytorem ani administratorem żadnego innego obszaru roboczego na tym serwerze.",
+  "moveNoWorkspaces": "Nie jesteś edytorem ani administratorem żadnego obszaru roboczego na tym serwerze.",
   "moveFailedHeading": "Nie udało się przenieść dokumentu",
   "moveNotMovable": "Nie można go przenieść, gdy jest opublikowany jako biblioteka, widnieje w galerii społeczności lub trwa jego przesyłanie. Cofnij publikację albo poczekaj, a potem spróbuj ponownie.",
   "moveForbidden": "Tylko właściciel dokumentu lub administrator obszaru roboczego może go przenieść.",
@@ -119,6 +119,7 @@
   "moveBlocked": "Niedostępne",
   "moveFolderFailedHeading": "Nie udało się przenieść folderu",
   "batchPartialDescription": "Pozostałe zostały przeniesione. Zamknij to okno, aby zobaczyć je na nowych miejscach, albo spróbuj ponownie dla wymienionych.",
+  "batchFailuresLabel": "Pliki, które się nie powiodły",
   "movedMany": {
     "one": "Przeniesiono {count} plik.",
     "few": "Przeniesiono {count} pliki.",
@@ -135,7 +136,7 @@
   },
   "homeSelectionBar": "Wybrane pliki",
   "homeSelectionClear": "Odznacz",
-  "homeSelected": "Wybrano",
+  "homeSelectionTrash": "Przenieś do kosza…",
   "homeSelectionLimit": {
     "one": "Możesz wybrać naraz najwyżej {count} plik.",
     "few": "Możesz wybrać naraz najwyżej {count} pliki.",

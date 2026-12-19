@@ -98,7 +98,7 @@
   "moveLoadingFolders": "フォルダを読み込み中…",
   "moveFoldersFailed": "フォルダを読み込めませんでした",
   "moveNoMatches": "一致するワークスペースやフォルダはありません。",
-  "moveNoWorkspaces": "このサーバー上の他のワークスペースでは、編集者でも管理者でもありません。",
+  "moveNoWorkspaces": "このサーバー上のどのワークスペースでも、編集者でも管理者でもありません。",
   "moveFailedHeading": "ドキュメントを移動できませんでした",
   "moveNotMovable": "ライブラリとして公開中、コミュニティギャラリーに掲載中、またはアップロード中のあいだは移動できません。公開を取り消すか、完了を待ってからもう一度お試しください。",
   "moveForbidden": "ドキュメントを移動できるのは、その所有者かワークスペースの管理者だけです。",
@@ -117,6 +117,7 @@
   "moveBlocked": "利用できません",
   "moveFolderFailedHeading": "フォルダを移動できませんでした",
   "batchPartialDescription": "それ以外は移動されました。閉じると移動先で確認できます。一覧のファイルはもう一度お試しください。",
+  "batchFailuresLabel": "失敗したファイル",
   "movedMany": {
     "many": "{count} 件のファイルを移動しました。"
   },
@@ -129,7 +130,7 @@
   },
   "homeSelectionBar": "選択したファイル",
   "homeSelectionClear": "選択を解除",
-  "homeSelected": "選択済み",
+  "homeSelectionTrash": "ゴミ箱に移動…",
   "homeSelectionLimit": {
     "many": "一度に選択できるのは {count} 件までです。"
   },

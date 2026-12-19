@@ -113,7 +113,7 @@
   "moveLoadingFolders": "폴더 불러오는 중…",
   "moveFoldersFailed": "폴더를 불러오지 못했습니다",
   "moveNoMatches": "일치하는 워크스페이스나 폴더가 없습니다.",
-  "moveNoWorkspaces": "이 서버의 다른 워크스페이스에서는 편집자도 관리자도 아닙니다.",
+  "moveNoWorkspaces": "이 서버의 어떤 워크스페이스에서도 편집자나 관리자가 아닙니다.",
   "moveFailedHeading": "문서를 이동하지 못했습니다",
   "moveNotMovable": "라이브러리로 게시되어 있거나, 커뮤니티 갤러리에 등록되어 있거나, 업로드 중일 때는 이동할 수 없습니다. 게시를 취소하거나 기다린 뒤 다시 시도하세요.",
   "moveForbidden": "문서의 소유자 또는 워크스페이스 관리자만 이동할 수 있습니다.",
@@ -132,6 +132,7 @@
   "moveBlocked": "사용할 수 없음",
   "moveFolderFailedHeading": "폴더를 이동하지 못했습니다",
   "batchPartialDescription": "나머지는 이동했습니다. 창을 닫으면 새 위치에서 확인할 수 있고, 목록의 파일은 다시 시도할 수 있습니다.",
+  "batchFailuresLabel": "실패한 파일",
   "movedMany": {
     "many": "파일 {count}개를 이동했습니다."
   },
@@ -144,7 +145,7 @@
   },
   "homeSelectionBar": "선택한 파일",
   "homeSelectionClear": "선택 해제",
-  "homeSelected": "선택됨",
+  "homeSelectionTrash": "휴지통으로 이동…",
   "homeSelectionLimit": {
     "many": "한 번에 최대 {count}개까지 선택할 수 있습니다."
   },

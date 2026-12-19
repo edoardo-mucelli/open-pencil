@@ -53,11 +53,11 @@ export const RenameDocument: Story = {
 }
 
 export const RenameFolder: Story = {
-  args: { heading: 'Rename folder “Archivio”', name: 'Archivio' }
+  args: { heading: 'Rename folder “Archive”', name: 'Archive' }
 }
 
 export const NewFolder: Story = {
-  args: { heading: 'New folder in “Prodotto”', action: 'Create', name: '' }
+  args: { heading: 'New folder in “Product”', action: 'Create', name: '' }
 }
 
 /** A blank name is explained once a try was made. */
@@ -88,7 +88,7 @@ export const TooLong: Story = { args: { state: { kind: 'error', failure: 'too-lo
 /** A folder beside it has that name already, whatever its case; the name stays to be changed. */
 export const NameTaken: Story = {
   args: {
-    heading: 'New folder in “Prodotto”',
+    heading: 'New folder in “Product”',
     action: 'Create',
     name: 'archivio',
     state: { kind: 'error', failure: 'name-taken' }

@@ -98,7 +98,7 @@
   "moveLoadingFolders": "Caricamento cartelle…",
   "moveFoldersFailed": "Impossibile caricare le cartelle",
   "moveNoMatches": "Nessun workspace o cartella corrisponde.",
-  "moveNoWorkspaces": "Non sei editor né amministratore di un’altra area di lavoro su questo server.",
+  "moveNoWorkspaces": "Non sei editor né amministratore di nessuna area di lavoro su questo server.",
   "moveFailedHeading": "Impossibile spostare il documento",
   "moveNotMovable": "Non può essere spostato mentre è pubblicato come libreria, elencato nella galleria della community o ancora in caricamento. Annulla la pubblicazione o attendi, poi riprova.",
   "moveForbidden": "Solo il proprietario del documento o un amministratore dell’area di lavoro può spostarlo.",
@@ -118,6 +118,7 @@
   "moveBlocked": "Non disponibile",
   "moveFolderFailedHeading": "Impossibile spostare la cartella",
   "batchPartialDescription": "Gli altri sono stati spostati. Chiudi per vederli dove sono, oppure riprova per quelli elencati.",
+  "batchFailuresLabel": "File non riusciti",
   "movedMany": {
     "one": "{count} file spostato.",
     "many": "{count} file spostati."
@@ -132,7 +133,7 @@
   },
   "homeSelectionBar": "File selezionati",
   "homeSelectionClear": "Deseleziona",
-  "homeSelected": "Selezionato",
+  "homeSelectionTrash": "Sposta nel cestino…",
   "homeSelectionLimit": {
     "one": "Puoi selezionare fino a {count} file alla volta.",
     "many": "Puoi selezionare fino a {count} file alla volta."

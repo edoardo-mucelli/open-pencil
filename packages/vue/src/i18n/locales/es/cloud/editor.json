@@ -98,7 +98,7 @@
   "moveLoadingFolders": "Cargando carpetas…",
   "moveFoldersFailed": "No se pudieron cargar las carpetas",
   "moveNoMatches": "Ningún espacio de trabajo ni carpeta coincide.",
-  "moveNoWorkspaces": "No eres editor ni administrador de ningún otro espacio de trabajo en este servidor.",
+  "moveNoWorkspaces": "No eres editor ni administrador de ningún espacio de trabajo en este servidor.",
   "moveFailedHeading": "No se pudo mover el documento",
   "moveNotMovable": "No se puede mover mientras esté publicado como biblioteca, aparezca en la galería de la comunidad o se esté subiendo. Anula su publicación o espera, y vuelve a intentarlo.",
   "moveForbidden": "Solo el propietario del documento o un administrador del espacio de trabajo puede moverlo.",
@@ -118,6 +118,7 @@
   "moveBlocked": "No disponible",
   "moveFolderFailedHeading": "No se pudo mover la carpeta",
   "batchPartialDescription": "Los demás se movieron. Cierra esto para verlos donde están, o vuelve a intentarlo con los de la lista.",
+  "batchFailuresLabel": "Archivos que fallaron",
   "movedMany": {
     "one": "Se movió {count} archivo.",
     "many": "Se movieron {count} archivos."
@@ -132,7 +133,7 @@
   },
   "homeSelectionBar": "Archivos seleccionados",
   "homeSelectionClear": "Deseleccionar",
-  "homeSelected": "Seleccionado",
+  "homeSelectionTrash": "Mover a la papelera…",
   "homeSelectionLimit": {
     "one": "Puedes seleccionar hasta {count} archivo a la vez.",
     "many": "Puedes seleccionar hasta {count} archivos a la vez."

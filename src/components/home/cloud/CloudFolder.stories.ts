@@ -25,15 +25,15 @@ const tree = buildFolderTree(folderDocuments, previewFolders, {
   folderOf: (document) => document.folderId,
   locale: 'en'
 })
-const doop = tree.folders.find((folder) => folder.name === 'Doop')
-const prodotto = tree.folders.find((folder) => folder.name === 'Prodotto')
-if (!doop || !prodotto) throw new Error('The preview documents lost their folders')
+const app = tree.folders.find((folder) => folder.name === 'Mobile app')
+const product = tree.folders.find((folder) => folder.name === 'Product')
+if (!app || !product) throw new Error('The preview documents lost their folders')
 
 const meta = {
   title: 'App/Home/Cloud Folder',
   tags: ['autodocs'],
   args: {
-    folder: doop,
+    folder: app,
     view: 'list',
     canOrganize: true,
     open: true,
@@ -82,7 +82,7 @@ export const ReadOnly: Story = {
 export const Menu: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Actions for folder Doop' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions for folder Mobile app' }))
     const menu = within(document.body)
     await expect(await menu.findByRole('menuitem', { name: 'Rename…' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'New subfolder…' })).toBeVisible()
@@ -93,31 +93,31 @@ export const Menu: Story = {
 
 /** A folder with no document in it yet says it is empty. */
 export const Empty: Story = {
-  args: { folder: prodotto.folders.find((folder) => folder.name === 'Sprint 12') ?? prodotto },
+  args: { folder: product.folders.find((folder) => folder.name === 'Sprint 12') ?? product },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('Empty')).toBeVisible()
   }
 }
 
 /** A folder holding an empty one, which its parent lists below the documents' folders. */
-export const WithEmptySubfolder: Story = { args: { folder: prodotto } }
+export const WithEmptySubfolder: Story = { args: { folder: product } }
 
 export const Grid: Story = { args: { view: 'grid' } }
 
 const searched = searchFolderTree(tree, 'interv')
-const searchedDoop = searched.folders.find((folder) => folder.name === 'Doop')
-if (!searchedDoop) throw new Error('The search lost a folder')
+const searchedApp = searched.folders.find((folder) => folder.name === 'Mobile app')
+if (!searchedApp) throw new Error('The search lost a folder')
 
 /**
  * During a search the folder keeps its subfolders and shows only its matches, here two levels
  * down, with the open state the search gives; a subfolder with none says so and stays closed.
  */
 export const Search: Story = {
-  args: { folder: searchedDoop, searching: [...searchOpenFolderIDs(searched)] },
+  args: { folder: searchedApp, searching: [...searchOpenFolderIDs(searched)] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByText('Interviste')).toBeVisible()
-    await expect(canvas.queryByText('1 di 4')).toBeNull()
+    await expect(canvas.getByText('Interviews')).toBeVisible()
+    await expect(canvas.queryByText('Step 1 of 4')).toBeNull()
     await expect(canvas.getByText('No matches')).toBeVisible()
   }
 }

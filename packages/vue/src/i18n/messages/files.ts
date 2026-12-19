@@ -90,6 +90,7 @@ export const filesMessageDefaults = {
   moveDocument: 'Move to…',
   renameDocument: 'Rename…',
   saveAsPrompt: 'Save as:',
+  documentSelected: 'Selected',
   browserFileAPINotSupported:
     "Your browser doesn't support the local file API. Files will be downloaded instead of saved in place."
 } as const

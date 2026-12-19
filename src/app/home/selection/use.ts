@@ -12,7 +12,8 @@ const KEEPS_SELECTION =
 /**
  * Selecting documents on a workspace's cards, which `selection` holds (the IDs, in the order they
  * were picked). `order` is the documents as drawn, which a Shift click reads its range from, and
- * `listed` every document the workspace lists now, so one that goes is dropped from the selection.
+ * `listed` the ones the workspace shows now, so one that goes, or is hidden in a folder that is
+ * closed, is dropped from the selection.
  * Escape, or a click outside the cards and the bar, clears it, as long as nothing else holds the
  * keys or the click. `limited` hears of a click the most a selection takes turned away.
  */

@@ -76,7 +76,6 @@ const emit = defineEmits<{
 }>()
 const styles = computed(() => documentEntry({ view, kind }))
 const files = useMessages('files')
-const cloud = useMessages('cloud/editor')
 
 /** Whether a click is a click to select: with Ctrl, Cmd, or Shift held on a selectable entry. */
 const selects = (event: MouseEvent) =>
@@ -106,7 +105,7 @@ const menuUI = computed(() => {
     item: menu?.destructive === false ? 'justify-start gap-2' : 'justify-start gap-2 text-error'
   })
   // Renaming and moving are not destructive, whatever Delete is.
-  return { ...ui, moveItem: useMenuUI({ item: 'justify-start gap-2' }).item }
+  return { ...ui, plainItem: useMenuUI({ item: 'justify-start gap-2' }).item }
 })
 </script>
 
@@ -150,7 +149,7 @@ const menuUI = computed(() => {
                 :class="styles.kind()"
                 aria-hidden="true"
               />
-              <span v-if="selected" class="sr-only">{{ cloud.homeSelected }},</span>
+              <span v-if="selected" class="sr-only">{{ files.documentSelected }},</span>
               <span v-if="kindLabel" class="sr-only">{{ kindLabel }},</span>
               <span data-slot="name" :class="styles.name()">{{ name }}</span>
               <span v-if="$slots.status" data-slot="status" :class="styles.status()">
@@ -177,7 +176,7 @@ const menuUI = computed(() => {
               <MenuScrollArea>
                 <DropdownMenuItem
                   v-if="menu.rename"
-                  :class="menuUI.moveItem"
+                  :class="menuUI.plainItem"
                   data-test-id="home-document-rename"
                   @select="emit('rename')"
                 >
@@ -186,7 +185,7 @@ const menuUI = computed(() => {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   v-if="menu.move"
-                  :class="menuUI.moveItem"
+                  :class="menuUI.plainItem"
                   data-test-id="home-document-move"
                   @select="emit('move')"
                 >
@@ -210,11 +209,11 @@ const menuUI = computed(() => {
       <ContextMenuPortal v-if="menu">
         <ContextMenuContent :class="menuUI.content">
           <MenuScrollArea>
-            <ContextMenuItem v-if="menu.rename" :class="menuUI.moveItem" @select="emit('rename')">
+            <ContextMenuItem v-if="menu.rename" :class="menuUI.plainItem" @select="emit('rename')">
               <icon-lucide-pencil :class="menuUI.icon" />
               {{ menu.rename }}
             </ContextMenuItem>
-            <ContextMenuItem v-if="menu.move" :class="menuUI.moveItem" @select="emit('move')">
+            <ContextMenuItem v-if="menu.move" :class="menuUI.plainItem" @select="emit('move')">
               <icon-lucide-folder-input :class="menuUI.icon" />
               {{ menu.move }}
             </ContextMenuItem>
