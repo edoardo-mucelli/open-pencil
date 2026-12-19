@@ -2,6 +2,7 @@
 import { tv } from 'tailwind-variants'
 import { computed, ref } from 'vue'
 
+import { splitFolderName } from '@open-pencil/cloud/contract'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { MOVE_FAILURE_MESSAGES, type MoveState } from '@/app/cloud/documents/move'
@@ -40,6 +41,8 @@ const emit = defineEmits<{ move: []; load: [key: string] }>()
 
 const ui = saveTo()
 const t = useMessages('cloud/editor')
+/** The folders are what the tree shows; the heading names the document as its card does. */
+const leafName = computed(() => splitFolderName(name).leaf || name)
 const moving = computed(() => state.kind === 'moving')
 const error = computed(() =>
   state.kind === 'error' ? t.value[MOVE_FAILURE_MESSAGES[state.failure]] : null
@@ -56,7 +59,7 @@ function keepDialogWhileNaming(event: KeyboardEvent) {
   <AppFormDialog
     v-model:open="open"
     size="md"
-    :heading="t.moveHeading({ name })"
+    :heading="t.moveHeading({ name: leafName })"
     :description="t.moveDescription"
     :error="error"
     :error-heading="t.moveFailedHeading"

@@ -131,6 +131,8 @@ function choose(event: CustomEvent, node: PickerNode) {
   event.preventDefault()
   if (disabled || !isPickerPlace(node)) return
   if (draft.value && !sameLocation(draft.value, node.location)) draft.value = null
+  // New folder needs the workspace read, even when the person picks it without opening it.
+  emit('load', node.location.key)
   active.value = node.location
   if (!sameLocation(node.location, current)) selection.value = node.location
 }
