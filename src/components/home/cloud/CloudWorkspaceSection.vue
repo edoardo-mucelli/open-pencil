@@ -185,13 +185,15 @@ watch(
     selection.value = []
   }
 )
+/** A document as a move or Trash request names it; one the server lists without a folder is at the top. */
+function subjectOf(document: StorageDocument) {
+  return { id: document.id, name: document.name, folderId: document.folderId ?? null }
+}
 /** The selected documents as the server has them, in the order they were picked. */
 const selected = computed(() =>
   selection.value.flatMap((id) => {
     const document = listed.value.find((candidate) => candidate.id === id)
-    return document
-      ? [{ id: document.id, name: document.name, folderId: document.folderId ?? null }]
-      : []
+    return document ? [subjectOf(document)] : []
   })
 )
 /** Takes the documents that went off the selection, the ones that stayed on it. */
@@ -256,7 +258,7 @@ function requestMove(row: CloudDocumentRow) {
     return
   }
   const document = listed.value.find((candidate) => candidate.id === row.id)
-  if (document) move.request(document)
+  if (document) move.request(subjectOf(document))
 }
 /** The folder, with the live documents under it, which this device's copies follow to another workspace. */
 function requestMoveFolder(folder: FolderNode<CloudDocumentRow>) {
