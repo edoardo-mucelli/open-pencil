@@ -75,6 +75,13 @@ export function createDocumentRequests(
     async renameFolder(workspaceId: string, path: string[], name: string): Promise<number> {
       return (await contract.renameFolder({ params: { workspaceId }, body: { path, name } })).count
     },
+    /**
+     * Moves the folder at `path` into the folder `to` (the top level when empty), in every
+     * document name under it; answers how many changed.
+     */
+    async moveFolder(workspaceId: string, path: string[], to: string[]): Promise<number> {
+      return (await contract.moveFolder({ params: { workspaceId }, body: { path, to } })).count
+    },
     /** Puts every live document under the folder in Trash, or none; answers how many went. */
     async trashFolder(workspaceId: string, path: string[]): Promise<number> {
       return (await contract.trashFolder({ params: { workspaceId }, body: { path } })).count

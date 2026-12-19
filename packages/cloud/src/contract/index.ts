@@ -205,6 +205,8 @@ export {
   CLOUD_FOLDER_PATH_MAX_DEPTH,
   renameFolderSchema,
   type RenameFolderInput,
+  moveFolderSchema,
+  type MoveFolderInput,
   trashFolderSchema,
   type TrashFolderInput,
   folderChangeSchema,

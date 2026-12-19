@@ -294,6 +294,16 @@ const folderPathSchema = v.pipe(
 export const renameFolderSchema = v.object({ path: folderPathSchema, name: folderNameSchema })
 export type RenameFolderInput = v.InferOutput<typeof renameFolderSchema>
 
+/**
+ * Moves the folder at `path` into the folder `to`, which is the workspace's top level when empty:
+ * every document name under it swaps its `path` prefix for `to` and the folder's own name.
+ */
+export const moveFolderSchema = v.object({
+  path: folderPathSchema,
+  to: v.pipe(v.array(folderNameSchema), v.maxLength(CLOUD_FOLDER_PATH_MAX_DEPTH))
+})
+export type MoveFolderInput = v.InferOutput<typeof moveFolderSchema>
+
 /** The folder whose live documents go to Trash. */
 export const trashFolderSchema = v.object({ path: folderPathSchema })
 export type TrashFolderInput = v.InferOutput<typeof trashFolderSchema>

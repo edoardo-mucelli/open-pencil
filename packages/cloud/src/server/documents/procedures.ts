@@ -94,6 +94,9 @@ export function createDocumentProcedures(service: DocumentService) {
         input.body
       )
     })),
+    moveFolder: documents.moveFolder.handler(async ({ context, input }) => ({
+      count: await service.folders.move(context.actor.userId, input.params.workspaceId, input.body)
+    })),
     trashFolder: documents.trashFolder.handler(async ({ context, input }) => ({
       count: await service.folders.trash(context.actor.userId, input.params.workspaceId, input.body)
     })),

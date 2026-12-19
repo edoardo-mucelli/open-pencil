@@ -14,6 +14,7 @@ import {
   folderChangeSchema,
   imageUploadOfferSchema,
   moveDocumentSchema,
+  moveFolderSchema,
   objectUploadSchema,
   renameFolderSchema,
   requestImageLinksSchema,
@@ -68,6 +69,11 @@ export const documentsContract = {
     .errors(FOLDER_ERRORS)
     .meta(at('POST', '/workspaces/{workspaceId}/folders/rename'))
     .input(v.object({ params: workspaceParamsSchema, body: renameFolderSchema }))
+    .output(folderChangeSchema),
+  moveFolder: route
+    .errors(FOLDER_ERRORS)
+    .meta(at('POST', '/workspaces/{workspaceId}/folders/move'))
+    .input(v.object({ params: workspaceParamsSchema, body: moveFolderSchema }))
     .output(folderChangeSchema),
   trashFolder: route
     .errors(FOLDER_ERRORS)
