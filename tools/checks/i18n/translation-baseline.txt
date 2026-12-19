@@ -517,6 +517,7 @@ de:cloud/editor.homeCloudOnHost
 de:cloud/editor.inviteEmailPlaceholder
 de:cloud/editor.settingsTitle
 de:cloud/editor.reportDetails
+de:cloud/editor.folderNameLabel
 de:shapes.ellipse
 de:shapes.plus
 de:shapes.chevron
@@ -666,6 +667,7 @@ ar:cloud/portal.emailTransportCloudflare
 es:cloud/portal/plan.plan
 pl:cloud/portal/plan.plan
 fr:cloud/editor.savePublicLabel
+fr:cloud/editor.moveTree
 de:cloud/portal/community.communityTitle
 it:cloud/portal/community.communityTitle
 es:cloud/portal/community.siteLegal

@@ -27,6 +27,10 @@ type Args = {
   role?: string | null
   /** The workspace whose files are grouped into folders by their names. */
   folderScope?: string | null
+  /** The person may rename documents and manage folders. */
+  canOrganize?: boolean
+  /** Folders with no document yet, each as its folders from the top down. */
+  emptyFolders?: string[][]
   documents: CloudDocumentRow[]
   state: 'loading' | 'ready' | 'offline' | 'error'
   usage: { usedBytes: number; totalBytes: number | null } | null
@@ -121,6 +125,8 @@ const meta = {
             :state="args.state"
             :usage="args.usage"
             :folder-scope="args.folderScope"
+            :can-organize="args.canOrganize"
+            :empty-folders="args.emptyFolders"
             @open="args.onOpen"
           />
         </HomeLayout>
@@ -137,9 +143,33 @@ export const NeedsAttention: Story = {
   args: { documents: previewDocuments }
 }
 
-/** Names with a " / " become folders, two levels deep; a search lists the files flat instead. */
+/** Names with a " / " become folders, to any depth; a search lists the files flat instead. */
 export const Folders: Story = {
-  args: { documents: folderDocuments, subtitle: '7 files', folderScope: 'design' }
+  args: { documents: folderDocuments, subtitle: '8 files', folderScope: 'design' }
+}
+
+/**
+ * Where the person may organize the workspace, a folder has a ⋯ menu and a right-click menu, and
+ * the header offers a new folder.
+ */
+export const OrganizeFolders: Story = {
+  args: {
+    documents: folderDocuments,
+    subtitle: '8 files',
+    folderScope: 'design',
+    canOrganize: true
+  }
+}
+
+/** A folder made before any document is in it lists as Empty; it is kept in this browser only. */
+export const EmptyFolders: Story = {
+  args: {
+    documents: folderDocuments,
+    subtitle: '8 files',
+    folderScope: 'design',
+    canOrganize: true,
+    emptyFolders: [['Prodotto', 'Sprint 12'], ['Idee']]
+  }
 }
 
 export const Offline: Story = {

@@ -86,11 +86,15 @@ A link to a server you've never used only names the server. Connect to it in **S
 
 1. On Home, open the workspace that holds the document.
 2. Click the document's **⋯** button, or right-click it, and choose **Move to…**.
-3. Pick the workspace to move it to, then click **Move**.
+3. Search or open the tree, pick the workspace or folder to move it to, then click **Move here**. **New folder** makes a folder inside the one you last clicked, which exists once the document is in it.
 
 The document leaves the workspace's list and shows in the new one. It keeps its address, version history, comments, and the people and links it's shared with, and its files count toward the new workspace's storage instead.
 
 The document's owner and the admins of the workspace it's in can move it, to any other workspace of the same server where you're an editor or admin. The list leaves out workspaces you can only view and the community gallery.
+
+The tree also lists the workspace the document is in, with the folder it sits in marked **Current location**, so the same dialog moves it between folders. A folder is how a document's name starts: `Product / Archive / Summary` is Summary in Archive in Product, to any depth. You never type that part yourself.
+
+To rename a document, choose **Rename…** in its menu. Only its own name changes; it stays in its folder, and the editor's title shows the folders muted before it. A folder's **⋯** button or right-click offers **Rename…**, **New subfolder…**, and **Move to Trash…**, which asks first and says how many documents go to Trash, where they can be restored. A folder made before it holds a document shows **Empty** and is remembered in this browser only.
 
 A document can't be moved while it's published as a library, listed in the community gallery, or still uploading. It also can't move if the destination's owner has no storage left. The dialog says which, and nothing changes.
 

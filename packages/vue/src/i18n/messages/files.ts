@@ -88,6 +88,7 @@ export const filesMessageDefaults = {
     'The document is deleted for everyone who can open it. This can’t be undone.',
   deleteDocumentFailed: params('Couldn’t delete “{name}”. Try again.'),
   moveDocument: 'Move to…',
+  renameDocument: 'Rename…',
   saveAsPrompt: 'Save as:',
   browserFileAPINotSupported:
     "Your browser doesn't support the local file API. Files will be downloaded instead of saved in place."

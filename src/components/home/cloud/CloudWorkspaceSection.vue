@@ -2,17 +2,20 @@
 import { computedAsync, useLocalStorage, useOnline } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 
+import { splitFolderName } from '@open-pencil/cloud/contract'
 import { searchFold } from '@open-pencil/std/strings'
 import { useDocumentWorkspace } from '@open-pencil/vue/document/workspace'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { useCloudDocumentMove } from '@/app/cloud/documents/move'
+import { useCloudOrganize } from '@/app/cloud/documents/organize'
 import { cloudSyncState } from '@/app/cloud/documents/status'
 import { refreshHomeCloud } from '@/app/cloud/home'
 import { findCloudServer } from '@/app/cloud/servers/store'
 import { cloudAPIClient, cloudConnection } from '@/app/cloud/sessions/connection'
 import { CLOUD_STORAGE_PROVIDER_ID } from '@/app/cloud/sessions/token'
 import { openWorkspaceMembers } from '@/app/cloud/workspaces/manage'
+import { useEmptyFolders } from '@/app/home/empty-folders'
 import { useDateFormat } from '@/app/i18n/date'
 import {
   sameStorageLocation,
@@ -28,6 +31,8 @@ import { createStorageWorkspaceSource } from '@/app/storage/workspace/source'
 import { openStorageDocumentInNewTab } from '@/app/tabs'
 import DocumentDeleteDialog from '@/components/home/document/DocumentDeleteDialog.vue'
 
+import CloudNameDialog from './CloudNameDialog.vue'
+import CloudTrashFolderDialog from './CloudTrashFolderDialog.vue'
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
 import MoveDocumentDialog from './MoveDocumentDialog.vue'
 import type { CloudDocumentRow } from './types'
@@ -163,15 +168,52 @@ function requestDelete(row: CloudDocumentRow) {
 const move = useCloudDocumentMove({
   serverId: () => serverId,
   workspace: () => location.value,
-  // The moved document is no longer in this workspace, so the list is asked again.
-  moved: ({ name, workspace: destination }) => {
-    toast.info(t.value.moved({ name, workspace: destination }))
+  // The moved document may be in another workspace or folder now, so the list is asked again.
+  moved: ({ name, workspace: destination, folder }) => {
+    toast.info(
+      folder
+        ? t.value.movedToFolder({ name, folder, workspace: destination })
+        : t.value.moved({ name, workspace: destination })
+    )
     refresh()
   }
 })
 function requestMove(row: CloudDocumentRow) {
   const document = listed.value.find((candidate) => candidate.id === row.id)
   if (document) move.request(document)
+}
+
+// Folders with no document yet are kept in this browser, and forgotten once one is in them.
+const emptyFolders = useEmptyFolders(() => workspace.id)
+watch(
+  () => rows.value.map((row) => row.name),
+  (names) => emptyFolders.prune(names),
+  { immediate: true }
+)
+const organize = useCloudOrganize({
+  serverId: () => serverId,
+  workspace: () => location.value,
+  empty: emptyFolders,
+  changed: refresh,
+  trashed: ({ count }) => toast.info(t.value.folderTrashed(count))
+})
+const nameHeading = computed(() => {
+  const request = organize.nameTarget.value
+  if (!request) return ''
+  if (request.kind === 'document') {
+    return t.value.renameDocumentHeading({ name: splitFolderName(request.name).leaf })
+  }
+  if (request.kind === 'folder') {
+    return t.value.renameFolderHeading({ name: request.path.at(-1) ?? '' })
+  }
+  const parent = request.parent.at(-1)
+  return parent ? t.value.newSubfolderHeading({ name: parent }) : t.value.newFolderHeading
+})
+const nameAction = computed(() =>
+  organize.nameTarget.value?.kind === 'new-folder' ? t.value.newFolderAction : t.value.renameAction
+)
+function requestRename(row: CloudDocumentRow) {
+  organize.requestName({ kind: 'document', id: row.id, name: row.name })
 }
 
 function open(row: CloudDocumentRow) {
@@ -200,9 +242,17 @@ function refresh() {
     :can-delete="workspace.role !== 'viewer'"
     :folder-scope="query ? null : workspace.id"
     :can-move="workspace.role !== 'viewer'"
+    :can-organize="workspace.role !== 'viewer'"
+    :empty-folders="emptyFolders.folders.value"
     @open="open"
     @delete="requestDelete"
     @move="requestMove"
+    @rename="requestRename"
+    @rename-folder="(folder) => organize.requestName({ kind: 'folder', path: folder.segments })"
+    @new-folder="(parent) => organize.requestName({ kind: 'new-folder', parent })"
+    @trash-folder="
+      (folder) => organize.requestTrash({ path: folder.segments, count: folder.count })
+    "
     @members="openWorkspaceMembers(serverId, workspace.id)"
     @refresh="refresh"
     @new-design="createStoredDocument(location)"
@@ -214,12 +264,33 @@ function refresh() {
     :description="deletingDescription"
   />
   <MoveDocumentDialog
-    v-model:destination="move.destination.value"
+    v-model:selection="move.selection.value"
     :open="move.open.value"
     :name="move.target.value?.name ?? ''"
     :destinations="move.destinations.value"
+    :listings="move.listings.value"
+    :current="move.current.value"
     :state="move.state.value"
     @update:open="move.setOpen"
+    @load="move.load"
     @move="move.confirm"
+  />
+  <CloudNameDialog
+    v-model:name="organize.nameInput.value"
+    v-model:attempted="organize.nameAttempted.value"
+    :open="organize.nameOpen.value"
+    :heading="nameHeading"
+    :action="nameAction"
+    :state="organize.nameState.value"
+    @update:open="organize.setNameOpen"
+    @submit="organize.confirmName"
+  />
+  <CloudTrashFolderDialog
+    :open="organize.trashOpen.value"
+    :name="organize.trashTarget.value?.path.at(-1) ?? ''"
+    :count="organize.trashTarget.value?.count ?? 0"
+    :state="organize.trashState.value"
+    @update:open="organize.setTrashOpen"
+    @confirm="organize.confirmTrash"
   />
 </template>

@@ -46,12 +46,19 @@ const {
   /**
    * Labels of the entry's menu, opened from its ⋯ button or by right-clicking; none without them.
    * `destructive: false` marks an item that only takes the entry off a list, such as Recents.
-   * `move` adds an item above Delete that asks where to move the entry to.
+   * `rename` and `move` add items above Delete that ask for a new name and where to move the
+   * entry to.
    */
-  menu?: { actions: string; delete: string; move?: string; destructive?: boolean }
+  menu?: {
+    actions: string
+    delete: string
+    rename?: string
+    move?: string
+    destructive?: boolean
+  }
   class?: HTMLAttributes['class']
 }>()
-const emit = defineEmits<{ open: []; delete: []; move: [] }>()
+const emit = defineEmits<{ open: []; delete: []; move: []; rename: [] }>()
 const styles = computed(() => documentEntry({ view, kind }))
 const files = useMessages('files')
 const kindLabel = computed(() =>
@@ -68,7 +75,7 @@ const menuUI = computed(() => {
     content: 'min-w-40',
     item: menu?.destructive === false ? 'justify-start gap-2' : 'justify-start gap-2 text-error'
   })
-  // Moving is not destructive, whatever Delete is.
+  // Renaming and moving are not destructive, whatever Delete is.
   return { ...ui, moveItem: useMenuUI({ item: 'justify-start gap-2' }).item }
 })
 </script>
@@ -136,6 +143,15 @@ const menuUI = computed(() => {
             <DropdownMenuContent align="end" :side-offset="4" :class="menuUI.content">
               <MenuScrollArea>
                 <DropdownMenuItem
+                  v-if="menu.rename"
+                  :class="menuUI.moveItem"
+                  data-test-id="home-document-rename"
+                  @select="emit('rename')"
+                >
+                  <icon-lucide-pencil :class="menuUI.icon" />
+                  {{ menu.rename }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   v-if="menu.move"
                   :class="menuUI.moveItem"
                   data-test-id="home-document-move"
@@ -161,6 +177,10 @@ const menuUI = computed(() => {
       <ContextMenuPortal v-if="menu">
         <ContextMenuContent :class="menuUI.content">
           <MenuScrollArea>
+            <ContextMenuItem v-if="menu.rename" :class="menuUI.moveItem" @select="emit('rename')">
+              <icon-lucide-pencil :class="menuUI.icon" />
+              {{ menu.rename }}
+            </ContextMenuItem>
             <ContextMenuItem v-if="menu.move" :class="menuUI.moveItem" @select="emit('move')">
               <icon-lucide-folder-input :class="menuUI.icon" />
               {{ menu.move }}

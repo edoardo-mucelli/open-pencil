@@ -36,7 +36,7 @@ const {
   size?: DialogVariants['size']
 }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ submit: [] }>()
+const emit = defineEmits<{ submit: []; escapeKeyDown: [event: KeyboardEvent] }>()
 
 const form = useTemplateRef<HTMLFormElement>('form')
 /**
@@ -58,7 +58,12 @@ function submit() {
 </script>
 
 <template>
-  <AppDialogRoot v-model:open="open" :size="size" @open-auto-focus="focusField">
+  <AppDialogRoot
+    v-model:open="open"
+    :size="size"
+    @open-auto-focus="focusField"
+    @escape-key-down="emit('escapeKeyDown', $event)"
+  >
     <AppDialogHeader :heading="heading" :description="description" :close-label="closeLabel" />
     <form ref="form" novalidate class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
       <AppDialogBody :ui="{ body: 'flex flex-col gap-3' }">

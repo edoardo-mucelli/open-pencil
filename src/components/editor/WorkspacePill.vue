@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { documentNameParts } from '@/app/shell/menu/document-name'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import BrandMark from '@/components/brand/BrandMark.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
@@ -34,6 +37,7 @@ const emit = defineEmits<{
   toggleMotion: []
 }>()
 const editor = useMessages('editor')
+const nameParts = computed(() => documentNameParts(documentName))
 </script>
 
 <template>
@@ -42,7 +46,10 @@ const editor = useMessages('editor')
     :data-mode="mode"
   >
     <BrandMark variant="app-icon" :appearance="resolvedAppTheme" class="size-6" />
-    <span data-test-id="editor-document-name" class="text-xs text-surface">{{ documentName }}</span>
+    <span v-if="nameParts.folders" class="text-xs text-muted">{{ nameParts.folders }}</span>
+    <span data-test-id="editor-document-name" class="text-xs text-surface">{{
+      nameParts.leaf
+    }}</span>
     <IconButton
       v-if="mode === 'collapsed'"
       :label="editor.showUI({ shortcut })"

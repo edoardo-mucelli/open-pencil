@@ -76,6 +76,7 @@
   "deleteDocumentDescription": "Dokument zostanie usunięty dla wszystkich, którzy mogą go otworzyć. Tej operacji nie można cofnąć.",
   "deleteDocumentFailed": "Nie udało się usunąć „{name}”. Spróbuj ponownie.",
   "moveDocument": "Przenieś do…",
+  "renameDocument": "Zmień nazwę…",
   "saveAsPrompt": "Zapisz jako:",
   "browserFileAPINotSupported": "Twoja przeglądarka nie obsługuje interfejsu API plików lokalnych. Pliki będą pobierane zamiast zapisywane w bieżącym miejscu."
 }

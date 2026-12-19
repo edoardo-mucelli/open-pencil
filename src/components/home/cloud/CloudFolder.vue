@@ -1,55 +1,166 @@
 <script setup lang="ts">
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuPortal,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuTrigger
+} from 'reka-ui'
+import { tv } from 'tailwind-variants'
+import { computed } from 'vue'
+
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import type { DocumentFolder } from '@/app/home/folders'
 import AppCollapsible from '@/components/ui/collapsible/AppCollapsible.vue'
+import AppContextMenuRoot from '@/components/ui/menu/AppContextMenuRoot.vue'
+import AppContextMenuTrigger from '@/components/ui/menu/AppContextMenuTrigger.vue'
+import AppDropdownMenuRoot from '@/components/ui/menu/AppDropdownMenuRoot.vue'
+import { useMenuUI } from '@/components/ui/menu/menu'
+import MenuScrollArea from '@/components/ui/menu/MenuScrollArea.vue'
+import iconButtonTheme from '@/theme/button/icon-button'
 
 import CloudDocumentList from './CloudDocumentList.vue'
 import type { CloudDocumentRow } from './types'
 
+const iconButton = tv(iconButtonTheme)
+
 /**
  * A folder of a workspace's files: a collapsible with its subfolders, then its documents. The
- * parent keeps which folders are open, so the choice outlives the list redrawing.
+ * parent keeps which folders are open, so the choice outlives the list redrawing. Where the person
+ * may organize the workspace, a ⋯ button and a right-click open the folder's menu: rename it, make
+ * a folder in it, or move it to Trash.
  */
 const {
   folder,
   view,
   canDelete = false,
   canMove = false,
+  canOrganize = false,
   isOpen
 } = defineProps<{
   folder: DocumentFolder<CloudDocumentRow>
   view: 'grid' | 'list'
   canDelete?: boolean
   canMove?: boolean
+  /** The person may rename documents and manage folders here. */
+  canOrganize?: boolean
   isOpen: (path: string) => boolean
 }>()
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
+  rename: [document: CloudDocumentRow]
   toggle: [path: string, open: boolean]
+  renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  newFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
 }>()
 
 const t = useMessages('cloud/editor')
+const menuUI = computed(() => {
+  const ui = useMenuUI({ content: 'min-w-44', item: 'justify-start gap-2' })
+  return { ...ui, destructive: useMenuUI({ item: 'justify-start gap-2 text-error' }).item }
+})
+const empty = computed(() => folder.count === 0 && folder.folders.length === 0)
+const hasContent = computed(() => folder.folders.length > 0 || folder.documents.length > 0)
 </script>
 
 <template>
   <AppCollapsible
     :open="isOpen(folder.path)"
-    :ui="{ trigger: 'py-1 text-sm font-medium', content: 'min-w-0' }"
+    :ui="{
+      header: 'group/row',
+      trigger: 'py-1 text-sm font-medium',
+      label: 'flex-1',
+      content: 'min-w-0'
+    }"
+    :data-folder="folder.path"
     @update:open="emit('toggle', folder.path, $event)"
   >
     <template #label>
-      <span class="flex min-w-0 items-center gap-2">
-        <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-        <span class="truncate">{{ folder.name }}</span>
-        <span class="shrink-0 text-xs font-normal text-muted">{{
-          t.homeFolderCount(folder.count)
-        }}</span>
-      </span>
+      <AppContextMenuRoot :disabled="!canOrganize">
+        <AppContextMenuTrigger as="span" class="flex min-w-0 items-center gap-2">
+          <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+          <span class="truncate">{{ folder.name }}</span>
+          <span v-if="empty" class="shrink-0 text-xs font-normal text-muted">{{
+            t.homeFolderEmpty
+          }}</span>
+          <span v-else-if="folder.count > 0" class="shrink-0 text-xs font-normal text-muted">{{
+            t.homeFolderCount(folder.count)
+          }}</span>
+        </AppContextMenuTrigger>
+        <ContextMenuPortal v-if="canOrganize">
+          <ContextMenuContent :class="menuUI.content">
+            <MenuScrollArea>
+              <ContextMenuItem :class="menuUI.item" @select="emit('renameFolder', folder)">
+                <icon-lucide-pencil :class="menuUI.icon" />
+                {{ t.homeFolderRename }}
+              </ContextMenuItem>
+              <ContextMenuItem :class="menuUI.item" @select="emit('newFolder', folder)">
+                <icon-lucide-folder-plus :class="menuUI.icon" />
+                {{ t.homeNewSubfolder }}
+              </ContextMenuItem>
+              <ContextMenuItem :class="menuUI.destructive" @select="emit('trashFolder', folder)">
+                <icon-lucide-trash-2 :class="menuUI.icon" />
+                {{ t.homeFolderTrash }}
+              </ContextMenuItem>
+            </MenuScrollArea>
+          </ContextMenuContent>
+        </ContextMenuPortal>
+      </AppContextMenuRoot>
     </template>
-    <div class="flex min-w-0 flex-col gap-5 ps-5 pt-3 pb-2">
+    <template v-if="canOrganize" #actions>
+      <AppDropdownMenuRoot>
+        <DropdownMenuTrigger
+          :aria-label="t.homeFolderActions({ name: folder.name })"
+          data-test-id="home-folder-actions"
+          :class="
+            iconButton({
+              size: 'xs',
+              class:
+                'opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none'
+            })
+          "
+        >
+          <icon-lucide-ellipsis class="size-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuContent align="end" :side-offset="4" :class="menuUI.content">
+            <MenuScrollArea>
+              <DropdownMenuItem
+                :class="menuUI.item"
+                data-test-id="home-folder-rename"
+                @select="emit('renameFolder', folder)"
+              >
+                <icon-lucide-pencil :class="menuUI.icon" />
+                {{ t.homeFolderRename }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                :class="menuUI.item"
+                data-test-id="home-folder-new"
+                @select="emit('newFolder', folder)"
+              >
+                <icon-lucide-folder-plus :class="menuUI.icon" />
+                {{ t.homeNewSubfolder }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                :class="menuUI.destructive"
+                data-test-id="home-folder-trash"
+                @select="emit('trashFolder', folder)"
+              >
+                <icon-lucide-trash-2 :class="menuUI.icon" />
+                {{ t.homeFolderTrash }}
+              </DropdownMenuItem>
+            </MenuScrollArea>
+          </DropdownMenuContent>
+        </DropdownMenuPortal>
+      </AppDropdownMenuRoot>
+    </template>
+    <div v-if="hasContent" class="flex min-w-0 flex-col gap-5 ps-5 pt-3 pb-2">
       <CloudFolder
         v-for="subfolder in folder.folders"
         :key="subfolder.path"
@@ -57,11 +168,16 @@ const t = useMessages('cloud/editor')
         :view="view"
         :can-delete="canDelete"
         :can-move="canMove"
+        :can-organize="canOrganize"
         :is-open="isOpen"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
         @move="emit('move', $event)"
+        @rename="emit('rename', $event)"
         @toggle="(path, open) => emit('toggle', path, open)"
+        @rename-folder="emit('renameFolder', $event)"
+        @new-folder="emit('newFolder', $event)"
+        @trash-folder="emit('trashFolder', $event)"
       />
       <CloudDocumentList
         v-if="folder.documents.length"
@@ -69,9 +185,11 @@ const t = useMessages('cloud/editor')
         :view="view"
         :can-delete="canDelete"
         :can-move="canMove"
+        :can-rename="canOrganize"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
         @move="emit('move', $event)"
+        @rename="emit('rename', $event)"
       />
     </div>
   </AppCollapsible>

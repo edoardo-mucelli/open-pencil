@@ -52,11 +52,69 @@ describe('groupDocumentsByFolder', () => {
     ])
   })
 
-  test('keeps parts past the second level in the label', () => {
-    const tree = group('A / B / C / D')
-    const [folder] = tree.folders
-    expect(folder?.folders[0]?.path).toBe('A / B')
-    expect(folder?.folders[0]?.documents.map((entry) => entry.label)).toEqual(['C / D'])
+  test('nests to any depth, the last part being the label', () => {
+    const tree = group('A / B / C / D', 'A / B / C / E / F')
+    const [a] = tree.folders
+    const b = a?.folders[0]
+    const c = b?.folders[0]
+    expect(tree.folders.map(outline)).toEqual([
+      {
+        path: 'A',
+        count: 2,
+        folders: [
+          {
+            path: 'A / B',
+            count: 2,
+            folders: [
+              {
+                path: 'A / B / C',
+                count: 2,
+                folders: [{ path: 'A / B / C / E', count: 1, folders: [], documents: ['F'] }],
+                documents: ['D']
+              }
+            ],
+            documents: []
+          }
+        ],
+        documents: []
+      }
+    ])
+    expect(c?.segments).toEqual(['A', 'B', 'C'])
+  })
+
+  test('shows empty folders, to any depth, without counting documents in them', () => {
+    const docs: Doc[] = [{ id: '1', name: 'A / Existing' }]
+    const tree = groupDocumentsByFolder(docs, (doc) => doc.name, 'en', [
+      ['A', 'New', 'Deeper'],
+      ['B']
+    ])
+    expect(tree.folders.map(outline)).toEqual([
+      {
+        path: 'A',
+        count: 1,
+        folders: [
+          {
+            path: 'A / New',
+            count: 0,
+            folders: [{ path: 'A / New / Deeper', count: 0, folders: [], documents: [] }],
+            documents: []
+          }
+        ],
+        documents: ['Existing']
+      },
+      { path: 'B', count: 0, folders: [], documents: [] }
+    ])
+  })
+
+  test('an empty folder a document already made adds nothing', () => {
+    const tree = group('A / B / File')
+    const again = groupDocumentsByFolder(
+      [{ id: '1', name: 'A / B / File' }],
+      (doc) => doc.name,
+      'en',
+      [['A', 'B']]
+    )
+    expect(again.folders.map(outline)).toEqual(tree.folders.map(outline))
   })
 
   test('does not split on a slash without spaces around it', () => {

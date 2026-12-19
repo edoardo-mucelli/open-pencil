@@ -1,36 +1,42 @@
 <script setup lang="ts">
 import { tv } from 'tailwind-variants'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { MOVE_FAILURE_MESSAGES, type MoveState } from '@/app/cloud/documents/move'
-import DestinationChoices from '@/components/save-to/DestinationChoices.vue'
+import type { FolderListing, MoveLocation } from '@/app/home/folders/picker'
 import type { SaveDestination } from '@/components/save-to/types'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import AppDialogCancel from '@/components/ui/dialog/AppDialogCancel.vue'
 import AppFormDialog from '@/components/ui/dialog/AppFormDialog.vue'
-import AppFormField from '@/components/ui/input/AppFormField.vue'
 import saveToTheme from '@/theme/save-to'
+
+import MoveDocumentTree from './MoveDocumentTree.vue'
 
 const saveTo = tv(saveToTheme)
 
 /**
- * Moving a Cloud document to another workspace of its server. It keeps its history, comments, and
- * shares, and leaves the list it was on. The caller closes the dialog once the move is done.
+ * Moving a Cloud document into a workspace of its server, or into a folder of one, its own
+ * included: the way a file browser moves a file. It keeps its history, comments, and shares. The
+ * caller reads each workspace when the tree asks, and closes the dialog once the move is done.
  */
-const { name, destinations, state } = defineProps<{
+const { name, destinations, listings, current, state } = defineProps<{
   /** The document's name. */
   name: string
   /** The workspaces it may go to. */
   destinations: SaveDestination[]
+  /** What each workspace holds, by destination key, as far as it has been read. */
+  listings: Readonly<Record<string, FolderListing>>
+  /** The workspace and folder it is in now. */
+  current: MoveLocation | null
   state: MoveState
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-/** The chosen destination's key. */
-const destination = defineModel<string>('destination', { default: '' })
-const emit = defineEmits<{ move: [] }>()
+/** The place picked; nothing is picked until the person picks one. */
+const selection = defineModel<MoveLocation | null>('selection', { default: null })
+const emit = defineEmits<{ move: []; load: [key: string] }>()
 
 const ui = saveTo()
 const t = useMessages('cloud/editor')
@@ -38,30 +44,37 @@ const moving = computed(() => state.kind === 'moving')
 const error = computed(() =>
   state.kind === 'error' ? t.value[MOVE_FAILURE_MESSAGES[state.failure]] : null
 )
-const chosen = computed(() => destinations.some((entry) => entry.key === destination.value))
+/** While a new folder is being named, Escape leaves the name rather than the dialog. */
+const creating = ref(false)
+
+function keepDialogWhileNaming(event: KeyboardEvent) {
+  if (creating.value) event.preventDefault()
+}
 </script>
 
 <template>
   <AppFormDialog
     v-model:open="open"
+    size="md"
     :heading="t.moveHeading({ name })"
     :description="t.moveDescription"
     :error="error"
     :error-heading="t.moveFailedHeading"
+    @escape-key-down="keepDialogWhileNaming"
     @submit="emit('move')"
   >
-    <fieldset :class="ui.stack()" :disabled="moving">
-      <AppFormField v-if="destinations.length" :label="t.moveWhere" :label-for="false">
-        <template #default="{ labelId }">
-          <DestinationChoices
-            v-model="destination"
-            :destinations="destinations"
-            :labelledby="labelId"
-          />
-        </template>
-      </AppFormField>
-      <p v-else :class="ui.note()">{{ t.moveNoWorkspaces }}</p>
+    <fieldset v-if="destinations.length" :class="ui.stack()" :disabled="moving">
+      <MoveDocumentTree
+        v-model:selection="selection"
+        v-model:creating="creating"
+        :destinations="destinations"
+        :listings="listings"
+        :current="current"
+        :disabled="moving"
+        @load="emit('load', $event)"
+      />
     </fieldset>
+    <p v-else :class="ui.note()">{{ t.moveNoWorkspaces }}</p>
     <template #footer>
       <AppDialogCancel :disabled="moving" />
       <AppButton
@@ -69,9 +82,9 @@ const chosen = computed(() => destinations.some((entry) => entry.key === destina
         color="primary"
         variant="solid"
         :loading="moving"
-        :disabled="!chosen"
+        :disabled="!selection"
       >
-        {{ t.moveAction }}
+        {{ t.moveHere }}
       </AppButton>
     </template>
   </AppFormDialog>

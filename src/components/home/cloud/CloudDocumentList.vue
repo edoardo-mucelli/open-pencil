@@ -16,7 +16,8 @@ const {
   entries,
   view,
   canDelete = false,
-  canMove = false
+  canMove = false,
+  canRename = false
 } = defineProps<{
   entries: readonly FolderEntry<CloudDocumentRow>[]
   view: 'grid' | 'list'
@@ -24,11 +25,14 @@ const {
   canDelete?: boolean
   /** The person may ask to move the documents listed here to another workspace. */
   canMove?: boolean
+  /** The person may rename the documents listed here, which keeps them in their folder. */
+  canRename?: boolean
 }>()
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
+  rename: [document: CloudDocumentRow]
 }>()
 
 const t = useMessages('cloud/editor')
@@ -39,6 +43,7 @@ const menu = (document: CloudDocumentRow) =>
     ? {
         actions: files.value.documentActions({ name: document.name }),
         delete: files.value.deleteDocument,
+        rename: canRename ? files.value.renameDocument : undefined,
         move: canMove ? files.value.moveDocument : undefined
       }
     : undefined
@@ -66,6 +71,7 @@ const metadata = (document: CloudDocumentRow) =>
       @open="emit('open', document)"
       @delete="emit('delete', document)"
       @move="emit('move', document)"
+      @rename="emit('rename', document)"
     >
       <template #status>
         <Tip v-if="document.permission === 'view'" :label="t.homeViewOnlyTip">

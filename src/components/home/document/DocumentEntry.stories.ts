@@ -19,7 +19,7 @@ const meta = {
   view: 'grid' | 'list'
   disabled?: boolean
   previewURL?: string
-  menu?: { actions: string; delete: string; move?: string }
+  menu?: { actions: string; delete: string; rename?: string; move?: string }
 }>
 
 export default meta
@@ -35,6 +35,10 @@ export const WithMenu: Story = { args: { menu } }
 export const ListWithMenu: Story = { args: { view: 'list', menu } }
 /** A Cloud document's menu offers moving it above Delete. */
 export const WithMove: Story = { args: { menu: { ...menu, move: 'Move to…' } } }
+/** A Cloud document's menu also offers renaming it, which keeps it in its folder. */
+export const WithRename: Story = {
+  args: { menu: { ...menu, rename: 'Rename…', move: 'Move to…' } }
+}
 
 /** A 16×9 indigo PNG, so a story shows a preview without a server. */
 const PREVIEW_URL =

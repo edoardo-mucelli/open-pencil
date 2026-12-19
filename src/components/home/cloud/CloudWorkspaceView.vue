@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
-import { groupDocumentsByFolder } from '@/app/home/folders'
+import { folderKey, groupDocumentsByFolder, type DocumentFolder } from '@/app/home/folders'
 import { useOpenFolders } from '@/app/home/open-folders'
 import { formatStorageBytes } from '@/app/storage/format-bytes'
 import AppButton from '@/components/ui/button/AppButton.vue'
@@ -32,7 +32,9 @@ const {
   canCreate = false,
   canDelete = false,
   folderScope = null,
-  canMove = false
+  canMove = false,
+  canOrganize = false,
+  emptyFolders = []
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -52,6 +54,10 @@ const {
   folderScope?: string | null
   /** The person may ask to move the designs listed here to another workspace. */
   canMove?: boolean
+  /** The person may rename documents and make, rename, and delete folders in the workspace. */
+  canOrganize?: boolean
+  /** Folders to list although no document is in them yet, each as its folders from the top down. */
+  emptyFolders?: readonly (readonly string[])[]
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
@@ -59,6 +65,11 @@ const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
+  rename: [document: CloudDocumentRow]
+  renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  /** A folder is made inside `parent`, the workspace's top level when it is empty. */
+  newFolder: [parent: string[]]
+  trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
   newDesign: []
   members: []
   refresh: []
@@ -80,7 +91,7 @@ const flat = computed(() => documents.map((item) => ({ item, label: item.name })
 const tree = computed(() =>
   folderScope === null
     ? null
-    : groupDocumentsByFolder(documents, (document) => document.name, locale.value)
+    : groupDocumentsByFolder(documents, (document) => document.name, locale.value, emptyFolders)
 )
 // A workspace that is one folder shows it open; with more, or with loose files, all start closed.
 const openFolders = useOpenFolders(
@@ -88,6 +99,18 @@ const openFolders = useOpenFolders(
   () => {
     const [only, ...others] = tree.value?.folders ?? []
     return only && !others.length && !tree.value?.documents.length ? [only.path] : []
+  }
+)
+// A folder made while its parents are closed would be made out of sight, so they open.
+watch(
+  () => emptyFolders.map((folder) => [...folder]),
+  (now, before) => {
+    const known = new Set(before.map(folderKey))
+    for (const folder of now.filter((candidate) => !known.has(folderKey(candidate)))) {
+      for (let depth = 1; depth < folder.length; depth += 1) {
+        openFolders.setOpen(folderKey(folder.slice(0, depth)), true)
+      }
+    }
   }
 )
 </script>
@@ -118,6 +141,16 @@ const openFolders = useOpenFolders(
         </div>
       </div>
       <div class="flex items-center gap-1">
+        <AppButton
+          v-if="canOrganize && folderScope !== null"
+          size="sm"
+          variant="ghost"
+          data-test-id="home-new-folder"
+          @click="emit('newFolder', [])"
+        >
+          <template #leading><icon-lucide-folder-plus class="size-3.5" /></template>
+          {{ t.homeNewFolder }}
+        </AppButton>
         <AppButton v-if="role" size="sm" variant="ghost" @click="emit('members')">
           <template #leading><icon-lucide-users class="size-3.5" /></template>
           {{ t.homeMembers }}
@@ -188,7 +221,7 @@ const openFolders = useOpenFolders(
     </div>
 
     <AppPlaceholder
-      v-else-if="documents.length === 0"
+      v-else-if="documents.length === 0 && !tree?.folders.length"
       size="page"
       label-as="h2"
       :label="role ? t.homeEmptyWorkspace({ workspace: heading }) : t.homeNothingShared"
@@ -212,11 +245,16 @@ const openFolders = useOpenFolders(
         :view="view"
         :can-delete="canDelete"
         :can-move="canMove"
+        :can-organize="canOrganize"
         :is-open="openFolders.isOpen"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
         @move="emit('move', $event)"
+        @rename="emit('rename', $event)"
         @toggle="openFolders.setOpen"
+        @rename-folder="emit('renameFolder', $event)"
+        @new-folder="emit('newFolder', $event.segments)"
+        @trash-folder="emit('trashFolder', $event)"
       />
       <CloudDocumentList
         v-if="tree.documents.length"
@@ -224,9 +262,11 @@ const openFolders = useOpenFolders(
         :view="view"
         :can-delete="canDelete"
         :can-move="canMove"
+        :can-rename="canOrganize"
         @open="emit('open', $event)"
         @delete="emit('delete', $event)"
         @move="emit('move', $event)"
+        @rename="emit('rename', $event)"
       />
     </div>
 
@@ -236,9 +276,11 @@ const openFolders = useOpenFolders(
       :view="view"
       :can-delete="canDelete"
       :can-move="canMove"
+      :can-rename="canOrganize"
       @open="emit('open', $event)"
       @delete="emit('delete', $event)"
       @move="emit('move', $event)"
+      @rename="emit('rename', $event)"
     />
   </section>
 </template>

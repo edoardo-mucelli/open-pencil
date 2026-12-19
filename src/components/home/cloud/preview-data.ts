@@ -85,6 +85,7 @@ export const folderDocuments: CloudDocumentRow[] = [
   ['Doop / 0.2 Flashcards desktop / 3 di 4', 180, 'Edited yesterday', 'You'],
   ['Doop / 0.2 Flashcards desktop / 4 di 4', 160, 'Edited yesterday', 'You'],
   ['Doop / Archivio / [OLD] Onboarding', 30, 'Edited last month', 'Ben'],
+  ['Doop / Archivio / 2025 / Ricerca / Interviste', 250, 'Edited last year', 'Chloe'],
   ['Prodotto / Roadmap', 280, 'Edited 3 days ago', 'Chloe'],
   ['Loose document', 340, 'Edited last week', 'You']
 ].map(([name, hue, editedAt, editedBy], index) => ({

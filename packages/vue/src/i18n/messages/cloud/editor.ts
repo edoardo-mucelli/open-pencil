@@ -137,8 +137,15 @@ export const cloudMessageDefaults = {
   // Move
   moveHeading: params('Move “{name}”'),
   moveDescription: 'It keeps its version history, comments, and shares.',
-  moveWhere: 'Workspace',
-  moveAction: 'Move',
+  moveSearch: 'Search workspaces or folders…',
+  moveTree: 'Destination',
+  moveHere: 'Move here',
+  moveCurrent: 'Current location',
+  moveNewFolder: 'New folder',
+  moveFolderName: 'Folder name',
+  moveLoadingFolders: 'Loading folders…',
+  moveFoldersFailed: 'Couldn’t load the folders',
+  moveNoMatches: 'No workspaces or folders match.',
   moveNoWorkspaces: 'You’re not an editor or admin of another workspace on this server.',
   moveFailedHeading: 'Couldn’t move the document',
   moveNotMovable:
@@ -148,6 +155,35 @@ export const cloudMessageDefaults = {
     'The destination workspace’s owner has no storage left. Free some space or choose another workspace.',
   moveFailed: 'The server didn’t move the document. Try again in a moment.',
   moved: params('Moved “{name}” to {workspace}.'),
+  movedToFolder: params('Moved “{name}” to {folder} in {workspace}.'),
+
+  // Renaming and organizing folders
+  nameRequired: 'Enter a name.',
+  nameHasSeparator: 'A name can’t contain “ / ”.',
+  folderNameLabel: 'Name',
+  renameDocumentHeading: params('Rename “{name}”'),
+  renameFolderHeading: params('Rename folder “{name}”'),
+  newFolderHeading: 'New folder',
+  newSubfolderHeading: params('New folder in “{name}”'),
+  renameAction: 'Rename',
+  newFolderAction: 'Create',
+  organizeFailedHeading: 'Couldn’t make the change',
+  organizeForbidden: 'Only a document’s owner or a workspace admin can change it.',
+  organizeTooLong:
+    'That name is too long once the folders above it are counted. Use a shorter one.',
+  organizeNotTrashable:
+    'The folder holds a document you can’t delete, so none of them went to Trash.',
+  organizeFailed: 'The server didn’t make the change. Try again in a moment.',
+  trashFolderHeading: params('Move “{name}” to Trash?'),
+  trashFolderDescription: count({
+    one: '{count} document in this folder moves to Trash. You can restore it from Trash for a while.',
+    many: '{count} documents in this folder move to Trash. You can restore them from Trash for a while.'
+  }),
+  trashFolderConfirm: 'Move to Trash',
+  folderTrashed: count({
+    one: 'Moved {count} document to Trash.',
+    many: 'Moved {count} documents to Trash.'
+  }),
 
   // Share
   shareHeading: params('Share “{name}”'),
@@ -417,6 +453,13 @@ export const cloudMessageDefaults = {
     one: '{count} document',
     many: '{count} documents'
   }),
+  homeFolderActions: params('Actions for folder {name}'),
+  homeFolderRename: 'Rename…',
+  homeNewSubfolder: 'New subfolder…',
+  homeNewFolder: 'New folder',
+  homeFolderTrash: 'Move to Trash…',
+  // A folder with no document in it yet.
+  homeFolderEmpty: 'Empty',
   homeLoadingFiles: 'Loading files',
   homeEmptyWorkspace: params('No files in {workspace} yet'),
   homeEmptyWorkspaceDescription:

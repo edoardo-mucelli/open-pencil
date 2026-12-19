@@ -7,7 +7,8 @@ import {
   MOVE_FAILURE_MESSAGES,
   moveCloudDocument,
   moveDestinations,
-  moveFailureOf
+  moveFailureOf,
+  readWorkspaceFolders
 } from '@/app/cloud/documents/move'
 import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/storage/local-store'
 import { resetLocalCanvasStoreForTests } from '@/app/storage/local-store/store'
@@ -35,17 +36,14 @@ function workspace(
 }
 
 describe('where a Cloud document may move to', () => {
-  test('lists the other workspaces where the person edits or administers', () => {
-    const choices = moveDestinations(
-      [
-        workspace('source', 'admin'),
-        workspace('design', 'editor'),
-        workspace('brand', 'viewer'),
-        workspace('personal', 'admin')
-      ],
-      'source'
-    )
-    expect(choices.map((choice) => choice.label)).toEqual(['design', 'personal'])
+  test('lists the workspaces where the person edits or administers, the document’s own too', () => {
+    const choices = moveDestinations([
+      workspace('source', 'admin'),
+      workspace('design', 'editor'),
+      workspace('brand', 'viewer'),
+      workspace('personal', 'admin')
+    ])
+    expect(choices.map((choice) => choice.label)).toEqual(['source', 'design', 'personal'])
   })
 
   test('leaves out the community gallery and anything that is not a workspace', () => {
@@ -56,10 +54,11 @@ describe('where a Cloud document may move to', () => {
       kind: 'bucket',
       place: null
     }
-    const choices = moveDestinations(
-      [workspace('gallery', 'admin', { public: true }), bucket, workspace('design', 'editor')],
-      'source'
-    )
+    const choices = moveDestinations([
+      workspace('gallery', 'admin', { public: true }),
+      bucket,
+      workspace('design', 'editor')
+    ])
     expect(choices.map((choice) => choice.label)).toEqual(['design'])
   })
 })
@@ -107,25 +106,53 @@ describe('moving a Cloud document', () => {
       figBytes: new Uint8Array([1]),
       syncStatus: 'synced'
     })
-    const asked: [string, string][] = []
+    const asked: [string, string, string | undefined][] = []
     const events: string[] = []
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId ?? ''))
     const result = await moveCloudDocument({
       client: {
-        moveDocument: async (documentId, workspaceId) => {
-          asked.push([documentId, workspaceId])
+        moveDocument: async (documentId, workspaceId, options) => {
+          asked.push([documentId, workspaceId, options?.name])
           return movedSummary
         }
       },
       documentId: 'poster',
       from,
-      to
+      to,
+      name: 'Archive / Poster'
     })
     stop()
     expect(result).toEqual({ ok: true })
-    expect(asked).toEqual([['poster', 'design']])
-    expect((await store.getMeta('poster'))?.containerId).toBe('design')
+    expect(asked).toEqual([['poster', 'design', 'Archive / Poster']])
+    const copy = await store.getMeta('poster')
+    expect(copy?.containerId).toBe('design')
+    expect(copy?.name).toBe('Archive / Poster')
     expect(events).toEqual(['source', 'design'])
+  })
+
+  test('into another folder of its own workspace it is a rename of the copy too', async () => {
+    await store.writeCanvas({
+      id: 'poster',
+      ...from,
+      name: 'Poster',
+      figBytes: new Uint8Array([1]),
+      syncStatus: 'synced'
+    })
+    const events: string[] = []
+    const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId ?? ''))
+    const result = await moveCloudDocument({
+      client: { moveDocument: async () => movedSummary },
+      documentId: 'poster',
+      from,
+      to: workspace('source', 'editor'),
+      name: 'Archive / Poster'
+    })
+    stop()
+    expect(result).toEqual({ ok: true })
+    const copy = await store.getMeta('poster')
+    expect(copy?.containerId).toBe('source')
+    expect(copy?.name).toBe('Archive / Poster')
+    expect(events).toEqual(['source'])
   })
 
   test('a refused move leaves the copy where it was', async () => {
@@ -144,10 +171,13 @@ describe('moving a Cloud document', () => {
       },
       documentId: 'poster',
       from,
-      to
+      to,
+      name: 'Poster'
     })
     expect(result).toEqual({ ok: false, failure: 'forbidden' })
-    expect((await store.getMeta('poster'))?.containerId).toBe('source')
+    const copy = await store.getMeta('poster')
+    expect(copy?.containerId).toBe('source')
+    expect(copy?.name).toBe('Poster')
   })
 
   test('says why the server refused', async () => {
@@ -159,15 +189,44 @@ describe('moving a Cloud document', () => {
       },
       documentId: 'poster',
       from,
-      to
+      to,
+      name: 'Poster'
     })
     expect(result).toEqual({ ok: false, failure: 'not-movable' })
   })
 
   test('without a signed-in client nothing is asked', async () => {
-    expect(await moveCloudDocument({ client: null, documentId: 'poster', from, to })).toEqual({
-      ok: false,
-      failure: 'unavailable'
+    expect(
+      await moveCloudDocument({ client: null, documentId: 'poster', from, to, name: 'Poster' })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+  })
+})
+
+describe('reading a workspace’s folders for the move dialog', () => {
+  test('takes the names of its documents', async () => {
+    const listing = await readWorkspaceFolders(
+      {
+        listDocuments: async (workspaceId) => {
+          expect(workspaceId).toBe('design')
+          return [{ name: 'Product / Roadmap' }, { name: 'Loose' }] as DocumentSummary[]
+        }
+      },
+      'design'
+    )
+    expect(listing).toEqual({
+      state: 'ready',
+      names: ['Product / Roadmap', 'Loose'],
+      empty: []
     })
+  })
+
+  test('fails when the server cannot list, or no one is signed in', async () => {
+    const refusing = {
+      listDocuments: async (): Promise<DocumentSummary[]> => {
+        throw new TypeError('Failed to fetch')
+      }
+    }
+    expect(await readWorkspaceFolders(refusing, 'design')).toEqual({ state: 'failed' })
+    expect(await readWorkspaceFolders(null, 'design')).toEqual({ state: 'failed' })
   })
 })
