@@ -130,7 +130,7 @@ export async function moveCloudDocuments(input: {
 }): Promise<Outcome> {
   const { client, documentIds, from, to, folderId } = input
   const workspaceId = to.location.containerId
-  const [only] = documentIds
+  const only = documentIds.at(0)
   if (!client || !workspaceId || !from.containerId || only === undefined) {
     return { ok: false, failure: 'unavailable' }
   }
@@ -183,9 +183,10 @@ export function sharedLocation(
   key: string,
   documents: readonly Pick<MoveSubject, 'folderId'>[]
 ): MoveLocation | null {
-  const [first, ...others] = documents.map((document) => ({ key, folderId: document.folderId }))
+  const places = documents.map((document) => ({ key, folderId: document.folderId }))
+  const first = places.at(0)
   if (!first) return null
-  return others.every((place) => sameLocation(place, first)) ? first : null
+  return places.every((place) => sameLocation(place, first)) ? first : null
 }
 
 /** What is asked to move: documents of the workspace, or a folder with what is inside it. */
@@ -264,7 +265,7 @@ export function useCloudDocumentMove(options: {
   let asking = 0
 
   const foldersOf = (key: string) => {
-    const listing = listings.value[key]
+    const listing = listings.value[key] as FolderListing | undefined
     return listing?.state === 'ready' ? listing.folders : []
   }
 
@@ -367,7 +368,6 @@ export function useCloudDocumentMove(options: {
       state.value = { kind: 'error', failure: result.failure }
       return
     }
-    const [first] = request.kind === 'documents' ? request.documents : []
     state.value = { kind: 'ready' }
     open.value = false
     options.moved({
@@ -376,7 +376,7 @@ export function useCloudDocumentMove(options: {
       subject:
         request.kind === 'folder'
           ? { kind: 'folder', name: request.name }
-          : { kind: 'documents', count: request.documents.length, label: first?.name ?? '' },
+          : { kind: 'documents', count: request.documents.length, label: request.documents.at(0)?.name ?? '' },
       workspace: chosen.label,
       folder: foldersOf(place.key).find((folder) => folder.id === place.folderId)?.name ?? null
     })

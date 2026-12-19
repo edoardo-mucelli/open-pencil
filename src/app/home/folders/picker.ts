@@ -72,8 +72,8 @@ export function isBlockedLocation(
   blocked: MoveLocation | null,
   folders: readonly FolderRow[]
 ): boolean {
-  if (blocked === null || blocked.folderId === null || location.key !== blocked.key) return false
-  if (location.folderId === null) return false
+  if (location.folderId === null || typeof blocked?.folderId !== 'string') return false
+  if (location.key !== blocked.key) return false
   return folderSubtreeIDs(folders, blocked.folderId).has(location.folderId)
 }
 
