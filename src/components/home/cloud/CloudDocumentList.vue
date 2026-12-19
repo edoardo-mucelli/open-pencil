@@ -43,20 +43,21 @@ const files = useMessages('files')
 // Where the workspace view lets documents be selected, only for those who may delete them.
 const selection = inject(documentSelectionKey, null)
 const selecting = computed(() => (canDelete ? selection : null))
-// The menu and the delete confirmation name the whole document, wherever it is listed. On a
-// selected card they are about the whole selection, which has no one name to rename.
-const menu = (document: CloudDocumentRow) => {
+// The menu button goes by the name the card shows, as a screen reader reads the card; the delete
+// confirmation names the whole document. On a selected card the items are about the whole
+// selection, which has no one name to rename.
+const menu = (document: CloudDocumentRow, label: string) => {
   if (!canDelete) return undefined
   const count = selection?.selected.value.size ?? 0
   if (selection?.selected.value.has(document.id)) {
     return {
-      actions: files.value.documentActions({ name: document.name }),
+      actions: files.value.documentActions({ name: label }),
       delete: t.value.selectionTrashItem(count),
       move: canMove ? t.value.selectionMoveItem(count) : undefined
     }
   }
   return {
-    actions: files.value.documentActions({ name: document.name }),
+    actions: files.value.documentActions({ name: label }),
     delete: files.value.deleteDocument,
     rename: canRename ? files.value.renameDocument : undefined,
     move: canMove ? files.value.moveDocument : undefined
@@ -82,7 +83,7 @@ const metadata = (document: CloudDocumentRow) =>
       :kind="document.kind"
       :metadata="metadata(document)"
       :previewURL="document.previewURL"
-      :menu="menu(document)"
+      :menu="menu(document, label)"
       :selectable="selecting !== null"
       :selected="selecting?.selected.value.has(document.id) ?? false"
       @select="selecting?.select(document.id, $event)"
