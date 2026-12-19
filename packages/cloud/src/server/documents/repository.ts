@@ -105,7 +105,6 @@ export async function listSharedDocuments(
       'document.version',
       'document.createdAt',
       'document.updatedAt',
-      'document.folderId',
       'workspace.name as workspaceName',
       'documentGrant.permission',
       'documentGrant.createdAt as sharedAt',
@@ -144,7 +143,8 @@ export async function listSharedDocuments(
   return rows.map(({ workspaceName, permission, sharedAt, createdBy, ...row }) => {
     const sharedByName = names.get(createdBy)
     return {
-      ...documentSummary(row),
+      // The folder is the workspace's, which the person is no member of, so it names none.
+      ...documentSummary({ ...row, folderId: null }),
       workspaceName,
       permission,
       sharedBy: sharedByName === undefined ? null : { name: sharedByName },

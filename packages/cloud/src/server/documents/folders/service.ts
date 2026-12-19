@@ -24,20 +24,21 @@ import type { DocumentMove } from '#cloud/server/documents/move'
 import { workspaceRole, type DocumentDatabase } from '#cloud/server/documents/repository'
 import { documentSummary, getDocumentSummaryRow } from '#cloud/server/documents/summary'
 import { chunk, uniq } from 'es-toolkit'
-import type { Kysely } from 'kysely'
+import type { Kysely, Transaction } from 'kysely'
 
 import {
   findFolder,
   folderOutput,
-  isUniqueViolation,
+  isFolderNameViolation,
   isWithin,
+  lockFolders,
   nameTaken,
   subtree,
   workspaceFolders,
   type FolderRow
 } from './tree'
 
-/** How many documents one statement changes, well under a statement's limit of parameters. */
+/** How many documents or folders one statement names, well under a statement's limit of parameters. */
 const UPDATE_BATCH = 500
 
 /** Runs `work`, answering a name a live folder beside it took meanwhile as taken. */
@@ -45,9 +46,65 @@ async function naming<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work()
   } catch (error) {
-    if (isUniqueViolation(error)) throw new FolderNameTakenError(undefined, { cause: error })
+    if (isFolderNameViolation(error)) throw new FolderNameTakenError(undefined, { cause: error })
     throw error
   }
+}
+
+/**
+ * The IDs of the documents the folders hold that are not in Trash or gone, sorted: those a
+ * folder's move or Trash takes along, and, with `takenDown`, those an administrator took down,
+ * which both leave behind. The folders go to the database in batches, however many there are.
+ */
+async function documentsInFolders(
+  executor: DocumentDatabase,
+  workspaceId: string,
+  folderIds: string[],
+  options: { takenDown: boolean }
+): Promise<string[]> {
+  const ids: string[] = []
+  for (const batch of chunk(folderIds, UPDATE_BATCH)) {
+    const rows = await executor
+      .selectFrom('document')
+      .select('id')
+      .where('workspaceId', '=', workspaceId)
+      .where('folderId', 'in', batch)
+      .where('deletedAt', 'is', null)
+      .where('purgedAt', 'is', null)
+      .where('cleanupClaimId', 'is', null)
+      .$if(!options.takenDown, (query) => query.where('disabledAt', 'is', null))
+      .execute()
+    for (const row of rows) ids.push(row.id)
+  }
+  return ids.toSorted()
+}
+
+/**
+ * Holds the rows of sorted documents until the transaction ends, those still where `documentsInFolders`
+ * found them, in ID order, as every change that holds many documents does, so none waits on a
+ * document another holds while holding one that one needs.
+ */
+async function holdDocuments(
+  transaction: Transaction<CloudDatabase>,
+  workspaceId: string,
+  documentIds: string[]
+): Promise<{ id: string; disabledAt: Date | null }[]> {
+  const held: { id: string; disabledAt: Date | null }[] = []
+  for (const batch of chunk(documentIds, UPDATE_BATCH)) {
+    const rows = await transaction
+      .selectFrom('document')
+      .select(['id', 'disabledAt'])
+      .where('id', 'in', batch)
+      .where('workspaceId', '=', workspaceId)
+      .where('deletedAt', 'is', null)
+      .where('purgedAt', 'is', null)
+      .where('cleanupClaimId', 'is', null)
+      .orderBy('id')
+      .forUpdate()
+      .execute()
+    for (const row of rows) held.push(row)
+  }
+  return held
 }
 
 /** Whether the person may change the folders of a workspace: whoever may create documents there. */
@@ -64,8 +121,10 @@ async function assertFolderManager(
 /**
  * Folders of a workspace's documents. A folder and its parent are in one workspace, a document is
  * in a folder of its own workspace, a folder is never below itself, and a live document or folder
- * is never in one in Trash. Whoever may create documents in a workspace changes its folders; who
- * may change the documents inside is decided for each document, as it is outside folders.
+ * is never in one in Trash. Whoever may create documents in a workspace changes its folders, and
+ * puts a folder in Trash with everything live inside it; who may change the documents inside is
+ * decided for each document, as it is outside folders. Every change takes the workspace's
+ * `lockFolders` before anything else.
  */
 export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: DocumentMove) {
   /** The live folder, for someone who may change the folders of its workspace. */
@@ -87,6 +146,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
   async function reparent(folder: FolderRow, parentId: string | null): Promise<DocumentFolder> {
     return naming(() =>
       database.transaction().execute(async (transaction) => {
+        await lockFolders(transaction, folder.workspaceId)
         const folders = await workspaceFolders(transaction, folder.workspaceId)
         const current = liveIn(folders, folder.id)
         if (parentId !== null) {
@@ -108,8 +168,9 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
 
   /**
    * Moves a folder to another workspace with the folders below it and every live document in
-   * them, through the documents' move, in one transaction. Documents in Trash stay in the
-   * workspace they were deleted from, at its top, which is where they come back to.
+   * them, through the documents' move, in one transaction. Documents in Trash, and those an
+   * administrator took down, stay in the workspace they were in, at its top, which is where they
+   * come back to. The move takes both workspaces' `lockFolders` first.
    */
   async function moveAcross(
     userId: string,
@@ -137,15 +198,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
           const folders = await workspaceFolders(executor, sourceWorkspaceId)
           liveIn(folders, folder.id)
           folderIds = subtree(folders, folder.id).map((entry) => entry.id)
-          const rows = await executor
-            .selectFrom('document')
-            .select('id')
-            .where('workspaceId', '=', sourceWorkspaceId)
-            .where('folderId', 'in', folderIds)
-            .where('deletedAt', 'is', null)
-            .where('purgedAt', 'is', null)
-            .execute()
-          return rows.map((row) => row.id)
+          return documentsInFolders(executor, sourceWorkspaceId, folderIds, { takenDown: false })
         },
         async alongside(transaction) {
           await assertPlace(transaction)
@@ -161,7 +214,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
             .where('id', '=', folder.id)
             .execute()
           for (const batch of chunk(folderIds, UPDATE_BATCH)) {
-            // What stays behind, in Trash, goes back to the workspace's top when restored.
+            // What stays behind, in Trash or taken down, comes back to the workspace's top.
             await transaction
               .updateTable('document')
               .set({ folderId: null })
@@ -206,6 +259,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
       await assertFolderManager(database, userId, workspaceId)
       return naming(() =>
         database.transaction().execute(async (transaction) => {
+          await lockFolders(transaction, workspaceId)
           const folders = await workspaceFolders(transaction, workspaceId)
           if (input.parentId !== null) liveIn(folders, input.parentId)
           if (nameTaken(folders, input.parentId, input.name)) throw new FolderNameTakenError()
@@ -229,6 +283,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
       const folder = await managedFolder(userId, folderId)
       return naming(() =>
         database.transaction().execute(async (transaction) => {
+          await lockFolders(transaction, folder.workspaceId)
           const folders = await workspaceFolders(transaction, folder.workspaceId)
           const current = liveIn(folders, folderId)
           if (current.name === input.name) return folderOutput(current)
@@ -259,31 +314,23 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
 
     /**
      * Puts the folder in Trash with the folders below it, and every live document in them, as
-     * deleting each would: the person, a member of the workspace, must be able to edit and delete
-     * it. When any document is not theirs to delete, nothing goes. Answers how many documents went.
+     * deleting each would. It is folder management, so it takes whoever may change the workspace's
+     * folders, whoever's documents are inside; each document must also be one they may edit and
+     * delete, and when any is not, nothing goes. Answers how many documents went.
      */
     async trash(userId: string, folderId: string, now = new Date()): Promise<number> {
-      const folder = await findFolder(database, folderId)
-      if (folder?.deletedAt !== null) throw new DocumentNotFoundError()
-      if (!(await workspaceRole(database, userId, folder.workspaceId))) {
-        throw new DocumentNotFoundError()
-      }
+      const folder = await managedFolder(userId, folderId)
       return database.transaction().execute(async (transaction) => {
+        await lockFolders(transaction, folder.workspaceId)
         const folders = await workspaceFolders(transaction, folder.workspaceId)
         liveIn(folders, folderId)
         const inside = subtree(folders, folderId)
         const folderIds = inside.map((entry) => entry.id)
-        const rows = await transaction
-          .selectFrom('document')
-          .select(['id', 'disabledAt'])
-          .where('workspaceId', '=', folder.workspaceId)
-          .where('folderId', 'in', folderIds)
-          .where('deletedAt', 'is', null)
-          .where('purgedAt', 'is', null)
-          .where('cleanupClaimId', 'is', null)
-          .orderBy('id')
-          .forUpdate()
-          .execute()
+        const rows = await holdDocuments(
+          transaction,
+          folder.workspaceId,
+          await documentsInFolders(transaction, folder.workspaceId, folderIds, { takenDown: true })
+        )
         const trashed: string[] = []
         const takenDown: string[] = []
         for (const row of rows) {
@@ -341,6 +388,7 @@ export function createDocumentFolders(database: Kysely<CloudDatabase>, mover: Do
     ): Promise<DocumentSummary[]> {
       const ids = uniq(documentIds).toSorted()
       return database.transaction().execute(async (transaction) => {
+        await lockFolders(transaction, workspaceId)
         const rows = await transaction
           .selectFrom('document')
           .select(['id', 'workspaceId'])

@@ -16,6 +16,7 @@ import {
   staticEntitlementValues,
   type CloudActor
 } from '#cloud/server'
+import type { KyselyPlugin } from 'kysely'
 
 export const baseConfig = {
   deployment: 'self-hosted',
@@ -66,7 +67,12 @@ export const pin = {
  * with the roles a test gives them. Each call acts as whoever `as` picked, Alice first.
  */
 export async function moveApp(
-  options: { maximumBytes?: number; communityWorkspaceId?: string } = {}
+  options: {
+    maximumBytes?: number
+    communityWorkspaceId?: string
+    /** Plugins of the database the app's services use, such as one recording its statements. */
+    plugins?: KyselyPlugin[]
+  } = {}
 ) {
   let actor: CloudActor = people.alice
   const runtime = await createCloudTestDatabase()
@@ -99,7 +105,10 @@ export async function moveApp(
   })
   const app = createCloudApp({
     config,
-    database: runtime.database,
+    database: (options.plugins ?? []).reduce(
+      (database, plugin) => database.withPlugin(plugin),
+      runtime.database
+    ),
     auth: createBetterAuthAdapter(config, runtime.database),
     objects: objects.store,
     policy,

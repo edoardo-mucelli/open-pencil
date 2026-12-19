@@ -7,6 +7,9 @@ type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
 /** How many checksums one query names, well under a statement's limit of parameters. */
 export const CHECKSUM_BATCH = 1000
 
+/** How many documents one statement names, well under a statement's limit of parameters. */
+export const DOCUMENT_BATCH = 500
+
 /** Runs `read` over `checksums` in batches and gathers what it answers. */
 export async function readByChecksum<T>(
   checksums: string[],
@@ -24,30 +27,33 @@ export async function documentImageChecksums(
   executor: Executor,
   documentIds: string[]
 ): Promise<string[]> {
-  if (documentIds.length === 0) return []
-  const images = await executor
-    .selectFrom('revisionImage')
-    .innerJoin('documentRevision', 'documentRevision.id', 'revisionImage.revisionId')
-    .select('revisionImage.checksum')
-    .distinct()
-    .where('documentRevision.documentId', 'in', documentIds)
-    .execute()
-  const covers = await executor
-    .selectFrom('documentRevision')
-    .select('coverChecksum')
-    .distinct()
-    .where('documentId', 'in', documentIds)
-    .where('coverChecksum', 'is not', null)
-    .execute()
-  return uniq([
-    ...images.map((row) => row.checksum),
-    ...covers.flatMap((row) => (row.coverChecksum === null ? [] : [row.coverChecksum]))
-  ])
+  const checksums: string[] = []
+  for (const batch of chunk(documentIds, DOCUMENT_BATCH)) {
+    const images = await executor
+      .selectFrom('revisionImage')
+      .innerJoin('documentRevision', 'documentRevision.id', 'revisionImage.revisionId')
+      .select('revisionImage.checksum')
+      .distinct()
+      .where('documentRevision.documentId', 'in', batch)
+      .execute()
+    const covers = await executor
+      .selectFrom('documentRevision')
+      .select('coverChecksum')
+      .distinct()
+      .where('documentId', 'in', batch)
+      .where('coverChecksum', 'is not', null)
+      .execute()
+    for (const row of images) checksums.push(row.checksum)
+    for (const row of covers) if (row.coverChecksum !== null) checksums.push(row.coverChecksum)
+  }
+  return uniq(checksums)
 }
 
 /**
  * Which of `checksums` a document of the workspace other than the moving ones uses, as an image or
- * as a cover. Only documents that use images reach it, so `documentIds` is never empty here.
+ * as a cover. Only documents that use images reach it, so `documentIds` is never empty here. The
+ * moving documents are one list of parameters here, since an exclusion cannot be split into
+ * batches, so a move of more than PostgreSQL's 65,535 parameters in a statement fails.
  */
 export async function checksumsUsedElsewhere(
   executor: Executor,

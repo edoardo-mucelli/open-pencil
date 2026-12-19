@@ -5,6 +5,7 @@ export { isBannedNow, userIdText } from './users'
 export type {
   CloudDatabase,
   Document,
+  DocumentFolderTable,
   DocumentRevision,
   DocumentUpdate,
   MFAAssuranceMethod,

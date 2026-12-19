@@ -11,14 +11,16 @@ import {
   DocumentNotFoundError,
   DocumentNotMovableError
 } from '#cloud/server/documents/errors'
+import { lockFolders } from '#cloud/server/documents/folders/tree'
 import { IMAGE_CONTENT_TYPE } from '#cloud/server/documents/images'
-import { workspaceRole } from '#cloud/server/documents/repository'
 import {
   CHECKSUM_BATCH,
   checksumsUsedElsewhere,
+  DOCUMENT_BATCH,
   documentImageChecksums,
   readByChecksum
 } from '#cloud/server/documents/move/images'
+import { workspaceRole } from '#cloud/server/documents/repository'
 import { documentSummary, getDocumentSummaryRow } from '#cloud/server/documents/summary'
 import type { ObjectStore } from '#cloud/server/objects'
 import type { CloudPolicy } from '#cloud/server/policy/policy'
@@ -135,7 +137,8 @@ export function createDocumentMove(
 
   /**
    * What the person may do in the target: create documents there, and put them in its folder,
-   * which must be live; in the transaction the folder's row holds until the move ends.
+   * which must be live; in the transaction the folder's row is shared until the move ends, and
+   * the move holds the workspace's `lockFolders`, so the folder is not put in Trash meanwhile.
    */
   async function assertTarget(executor: Executor, request: MoveRequest): Promise<void> {
     if (request.sourceWorkspaceId === request.targetWorkspaceId) {
@@ -349,10 +352,13 @@ export function createDocumentMove(
         throw new StalePlanError()
       }
     }
-    const revisions = transaction
-      .selectFrom('documentRevision')
-      .select('documentRevision.id')
-      .where('documentRevision.documentId', 'in', documentIds)
+    /** The revisions of a batch of the moving documents, which no statement names more of. */
+    const revisionsOf = (batch: string[]) =>
+      transaction
+        .selectFrom('documentRevision')
+        .select('documentRevision.id')
+        .where('documentRevision.documentId', 'in', batch)
+    const documentBatches = chunk(documentIds, DOCUMENT_BATCH)
 
     for (const batch of chunk(created, INSERT_BATCH)) {
       await transaction
@@ -364,22 +370,28 @@ export function createDocumentMove(
       // A revision's row names its workspace's image, which cannot be in two workspaces at once,
       // so the rows leave while the image does and come back under the target.
       const rehomedChecksums = rehomed.map((image) => image.checksum)
-      const names = await readByChecksum(rehomedChecksums, (batch) =>
-        transaction
-          .selectFrom('revisionImage')
-          .select(['revisionId', 'name', 'checksum'])
-          .where('revisionId', 'in', revisions)
-          .where('workspaceId', '=', sourceWorkspaceId)
-          .where('checksum', 'in', batch)
-          .execute()
-      )
+      const names = []
+      for (const documents of documentBatches) {
+        const read = await readByChecksum(rehomedChecksums, (batch) =>
+          transaction
+            .selectFrom('revisionImage')
+            .select(['revisionId', 'name', 'checksum'])
+            .where('revisionId', 'in', revisionsOf(documents))
+            .where('workspaceId', '=', sourceWorkspaceId)
+            .where('checksum', 'in', batch)
+            .execute()
+        )
+        for (const row of read) names.push(row)
+      }
       for (const batch of chunk(rehomedChecksums, CHECKSUM_BATCH)) {
-        await transaction
-          .deleteFrom('revisionImage')
-          .where('revisionId', 'in', revisions)
-          .where('workspaceId', '=', sourceWorkspaceId)
-          .where('checksum', 'in', batch)
-          .execute()
+        for (const documents of documentBatches) {
+          await transaction
+            .deleteFrom('revisionImage')
+            .where('revisionId', 'in', revisionsOf(documents))
+            .where('workspaceId', '=', sourceWorkspaceId)
+            .where('checksum', 'in', batch)
+            .execute()
+        }
         await transaction
           .deleteFrom('workspaceImage')
           .where('workspaceId', '=', sourceWorkspaceId)
@@ -399,12 +411,14 @@ export function createDocumentMove(
           .execute()
       }
     }
-    await transaction
-      .updateTable('revisionImage')
-      .set({ workspaceId: targetWorkspaceId })
-      .where('revisionId', 'in', revisions)
-      .where('workspaceId', '=', sourceWorkspaceId)
-      .execute()
+    for (const documents of documentBatches) {
+      await transaction
+        .updateTable('revisionImage')
+        .set({ workspaceId: targetWorkspaceId })
+        .where('revisionId', 'in', revisionsOf(documents))
+        .where('workspaceId', '=', sourceWorkspaceId)
+        .execute()
+    }
     // An image the target held already leaves nothing of the source's using it, which then
     // frees its file at once rather than when a release finds it unused; the sweep deletes it.
     const unused = checksums.filter(
@@ -445,16 +459,21 @@ export function createDocumentMove(
     request: MoveRequest,
     documentIds: string[]
   ): Promise<void> {
-    if (documentIds.length === 0) return
-    const locked = await transaction
-      .selectFrom('document')
-      .select(['id', 'workspaceId', 'deletedAt', 'disabledAt', 'purgedAt', 'cleanupClaimId'])
-      .where('id', 'in', documentIds)
-      .orderBy('id')
-      .forUpdate()
-      .execute()
+    const locked = []
+    // The IDs are sorted, so the batches lock in one order, as one statement would.
+    for (const batch of chunk(documentIds, DOCUMENT_BATCH)) {
+      const rows = await transaction
+        .selectFrom('document')
+        .select(['id', 'workspaceId', 'deletedAt', 'disabledAt', 'purgedAt', 'cleanupClaimId'])
+        .where('id', 'in', batch)
+        .orderBy('id')
+        .forUpdate()
+        .execute()
+      for (const row of rows) locked.push(row)
+    }
+    const lockedById = new Map(locked.map((row) => [row.id, row]))
     for (const documentId of documentIds) {
-      const row = locked.find((entry) => entry.id === documentId)
+      const row = lockedById.get(documentId)
       if (!row || row.deletedAt || row.disabledAt || row.purgedAt || row.cleanupClaimId) {
         throw new DocumentNotFoundError()
       }
@@ -465,6 +484,8 @@ export function createDocumentMove(
   async function commit(request: MoveRequest, movePlan: MovePlan): Promise<DocumentSummary[]> {
     const { sourceWorkspaceId, targetWorkspaceId } = request
     return database.transaction().execute(async (transaction) => {
+      // Changes to either workspace's folders take turns with the move, before any row is locked.
+      await lockFolders(transaction, sourceWorkspaceId, targetWorkspaceId)
       const documentIds = uniq(await request.documents(transaction)).toSorted()
       if (!isEqual(documentIds, movePlan.documentIds)) throw new StalePlanError()
       // Saves, deletions, and cleanup of the documents wait for the move, or it for them.
@@ -488,15 +509,17 @@ export function createDocumentMove(
         await moveImages(transaction, request, movePlan)
         // The documents' changes stay as they were: moving them is no edit of their contents. Their
         // rooms end, so no editor keeps a room, or its tickets, from the workspace they left.
-        await transaction
-          .updateTable('document')
-          .set({
-            workspaceId: targetWorkspaceId,
-            collaborationEpoch: (expression) => expression('collaborationEpoch', '+', 1),
-            ...(request.folderId === undefined ? {} : { folderId: request.folderId })
-          })
-          .where('id', 'in', documentIds)
-          .execute()
+        for (const batch of chunk(documentIds, DOCUMENT_BATCH)) {
+          await transaction
+            .updateTable('document')
+            .set({
+              workspaceId: targetWorkspaceId,
+              collaborationEpoch: (expression) => expression('collaborationEpoch', '+', 1),
+              ...(request.folderId === undefined ? {} : { folderId: request.folderId })
+            })
+            .where('id', 'in', batch)
+            .execute()
+        }
       }
       await request.alongside?.(transaction)
 
