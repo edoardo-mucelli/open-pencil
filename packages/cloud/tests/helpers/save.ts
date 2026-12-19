@@ -27,25 +27,34 @@ export type DocumentSaver = {
   objects: ObjectStore
 }
 
+/** Puts what a pending upload carries in storage, where the server looks for it on commit. */
+export async function storeUpload(
+  { database, objects }: DocumentSaver,
+  uploadId: string,
+  file: { bytes: Uint8Array; checksum: string; contentType: string }
+): Promise<void> {
+  const row = await database
+    .selectFrom('upload')
+    .select('objectKey')
+    .where('id', '=', uploadId)
+    .executeTakeFirstOrThrow()
+  await objects.write({ key: row.objectKey, ...file })
+}
+
 /** Uploads `bytes` as an image of the document's workspace, as a save uploads its cover. */
 async function uploadImage(
-  { api, database, objects }: DocumentSaver,
+  saver: DocumentSaver,
   documentId: string,
   bytes: Uint8Array
 ): Promise<string> {
+  const { api } = saver
   const checksum = await sha256(bytes)
   const offers = await api.documents.requestImageUploads({
     params: { documentId },
     body: { images: [{ checksum, byteSize: bytes.byteLength }] }
   })
   for (const offer of offers.uploads) {
-    const row = await database
-      .selectFrom('upload')
-      .select('objectKey')
-      .where('id', '=', offer.uploadId)
-      .executeTakeFirstOrThrow()
-    await objects.write({
-      key: row.objectKey,
+    await storeUpload(saver, offer.uploadId, {
       bytes,
       checksum,
       contentType: 'application/octet-stream'
@@ -72,7 +81,7 @@ export async function saveDocument(
   label: string,
   cover?: Uint8Array
 ): Promise<string> {
-  const { api, database, objects } = saver
+  const { api } = saver
   const coverChecksum = cover ? await uploadImage(saver, documentId, cover) : undefined
   const bytes = zipSync({
     'canvas.fig': new TextEncoder().encode(label),
@@ -88,17 +97,7 @@ export async function saveDocument(
       contentType: 'application/octet-stream'
     }
   })
-  const row = await database
-    .selectFrom('upload')
-    .select('objectKey')
-    .where('id', '=', upload.id)
-    .executeTakeFirstOrThrow()
-  await objects.write({
-    key: row.objectKey,
-    bytes,
-    checksum,
-    contentType: 'application/octet-stream'
-  })
+  await storeUpload(saver, upload.id, { bytes, checksum, contentType: 'application/octet-stream' })
   const committed = await api.documents.commitUpload({
     params: { uploadId: upload.id },
     body: { checksum, cover: coverChecksum }

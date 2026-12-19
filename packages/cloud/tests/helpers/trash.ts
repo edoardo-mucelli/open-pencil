@@ -1,6 +1,7 @@
 import { contractClient, outcome } from '#cloud-tests/helpers/contract'
 import { createCloudTestDatabase } from '#cloud-tests/helpers/database'
 import { createMemoryObjectStore } from '#cloud-tests/helpers/objects'
+import { insertPeople, people } from '#cloud-tests/helpers/people'
 import type { WorkspaceRole } from '#cloud/contract'
 import {
   createBetterAuthAdapter,
@@ -24,11 +25,7 @@ const baseConfig = {
   s3SecretAccessKey: 'openpencil-secret'
 }
 
-export const people = {
-  alice: { userId: crypto.randomUUID(), email: 'alice@example.com', name: 'Alice' },
-  bob: { userId: crypto.randomUUID(), email: 'bob@example.com', name: 'Bob' },
-  carol: { userId: crypto.randomUUID(), email: 'carol@example.com', name: 'Carol' }
-} satisfies Record<string, CloudActor>
+export { people }
 
 export type TrashAppOptions = {
   /** Bob and Carol join the workspace with these roles. */
@@ -59,17 +56,7 @@ export async function trashApp({ roles = {}, purgeGraceMs, reportError }: TrashA
     reportError
   })
   const api = contractClient(app)
-  await runtime.database
-    .insertInto('user')
-    .values(
-      Object.values(people).map((person) => ({
-        id: person.userId,
-        name: person.name,
-        email: person.email,
-        emailVerified: true
-      }))
-    )
-    .execute()
+  await insertPeople(runtime.database)
   const workspace = await api.workspaces.create({ body: { name: 'Studio', slug: 'studio' } })
   const workspaceId = workspace.workspace.id
   for (const person of ['bob', 'carol'] as const) {

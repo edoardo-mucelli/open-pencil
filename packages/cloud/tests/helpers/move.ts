@@ -1,6 +1,8 @@
 import { contractClient } from '#cloud-tests/helpers/contract'
 import { createCloudTestDatabase } from '#cloud-tests/helpers/database'
 import { createMemoryObjectStore } from '#cloud-tests/helpers/objects'
+import { insertPeople, people, type Person } from '#cloud-tests/helpers/people'
+import { storeUpload } from '#cloud-tests/helpers/save'
 import type { WorkspaceRole } from '#cloud/contract'
 import {
   CLOUD_FEATURE_KEYS,
@@ -27,12 +29,7 @@ export const baseConfig = {
   s3SecretAccessKey: 'openpencil-secret'
 } as const
 
-export const people = {
-  alice: { userId: crypto.randomUUID(), email: 'alice@example.com', name: 'Alice' },
-  bob: { userId: crypto.randomUUID(), email: 'bob@example.com', name: 'Bob' },
-  carol: { userId: crypto.randomUUID(), email: 'carol@example.com', name: 'Carol' }
-} satisfies Record<string, CloudActor>
-export type Person = keyof typeof people
+export { people }
 
 export const DAY_MS = 24 * 60 * 60_000
 export const FIGURE_BYTES = 100
@@ -109,17 +106,7 @@ export async function moveApp(
     resolveSession: async () => actor
   })
   const api = contractClient(app)
-  await runtime.database
-    .insertInto('user')
-    .values(
-      Object.values(people).map((person) => ({
-        id: person.userId,
-        name: person.name,
-        email: person.email,
-        emailVerified: true
-      }))
-    )
-    .execute()
+  await insertPeople(runtime.database)
   const studio = (await api.workspaces.create({ body: { name: 'Studio', slug: 'studio' } }))
     .workspace.id
   const archive = (await api.workspaces.create({ body: { name: 'Archive', slug: 'archive' } }))
@@ -149,15 +136,9 @@ export async function moveApp(
     })
     const uploads = []
     for (const offer of offers.uploads) {
-      const row = await runtime.database
-        .selectFrom('upload')
-        .select('objectKey')
-        .where('id', '=', offer.uploadId)
-        .executeTakeFirstOrThrow()
       const held = images.find((candidate) => candidate.checksum === offer.checksum)
       if (!held) throw new Error('An offer for an image nobody asked for')
-      await objects.store.write({
-        key: row.objectKey,
+      await storeUpload(saver, offer.uploadId, {
         bytes: held.bytes,
         checksum: held.checksum,
         contentType: OCTETS
@@ -180,13 +161,7 @@ export async function moveApp(
       params: { documentId },
       body: { baseRevisionId: base, byteSize: FIGURE_BYTES, checksum, contentType: OCTETS }
     })
-    const row = await runtime.database
-      .selectFrom('upload')
-      .select('objectKey')
-      .where('id', '=', upload.id)
-      .executeTakeFirstOrThrow()
-    await objects.store.write({
-      key: row.objectKey,
+    await storeUpload(saver, upload.id, {
       bytes: new Uint8Array(FIGURE_BYTES),
       checksum,
       contentType: OCTETS
