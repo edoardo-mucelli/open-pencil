@@ -17,6 +17,7 @@ import { forgetRecentStorageDocument } from '@/app/recent-files'
 import { getLocalCanvasStore } from '@/app/storage/local-store'
 import { canSaveTo, type SaveDestination } from '@/app/storage/save-to/model'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
+import { getTabsSnapshot } from '@/app/tabs'
 
 import type { BatchSubject } from './batch'
 import { serverClient } from './client'
@@ -101,6 +102,17 @@ async function followMoved(
       }
     } catch (error) {
       console.error('[Storage] Pointing a moved document’s copy at its workspace failed:', error)
+    }
+    // A tab open on a moved document saves to its new workspace, not back to the one it left.
+    for (const tab of getTabsSnapshot()) {
+      const binding = tab.store.getStorageBinding()
+      if (
+        binding &&
+        documentIds.includes(binding.documentId) &&
+        sameStorageLocation(storageLocationOf(binding), from)
+      ) {
+        tab.store.followStorageMove(binding.documentId, to)
+      }
     }
     for (const documentId of documentIds) {
       forgetRecentStorageDocument({ ...storageLocationOf(from), documentId })

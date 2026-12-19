@@ -16,6 +16,7 @@ import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/stora
 import { resetLocalCanvasStoreForTests } from '@/app/storage/local-store/store'
 import { saveDestinationKey, type SaveDestination } from '@/app/storage/save-to/model'
 import { onStorageWorkspaceEvent } from '@/app/storage/workspace/events'
+import { closeTab, createTab } from '@/app/tabs'
 
 const PROVIDER = 'openpencil-cloud'
 const SERVER = 'official'
@@ -158,6 +159,36 @@ describe('moving Cloud documents', () => {
     // The document keeps its name: its folder is a field of its own.
     expect(copy?.name).toBe('Poster')
     expect(events).toEqual(['source', 'design'])
+  })
+
+  test('a tab open on it saves to the new workspace, and no other tab is touched', async () => {
+    await keep('poster')
+    const stored = (documentId: string, containerId = 'source') => ({
+      ...from,
+      containerId,
+      documentId
+    })
+    const open = createTab()
+    const other = createTab()
+    const elsewhere = createTab()
+    open.store.setStorageDocumentSource(stored('poster'), 'Poster')
+    other.store.setStorageDocumentSource(stored('roadmap'), 'Roadmap')
+    // The same ID in a workspace that is not the one it left is another document.
+    elsewhere.store.setStorageDocumentSource(stored('poster', 'brand'), 'Poster')
+    try {
+      await moveCloudDocuments({
+        client: { moveDocument: async () => movedSummary, moveDocuments: async () => [] },
+        documentIds: ['poster'],
+        from,
+        to,
+        folderId: null
+      })
+      expect(open.store.getStorageBinding()).toEqual(stored('poster', 'design'))
+      expect(other.store.getStorageBinding()).toEqual(stored('roadmap'))
+      expect(elsewhere.store.getStorageBinding()).toEqual(stored('poster', 'brand'))
+    } finally {
+      for (const tab of [open, other, elsewhere]) await closeTab(tab.id, 'discard')
+    }
   })
 
   test('into another folder of its own workspace only its folder changes', async () => {

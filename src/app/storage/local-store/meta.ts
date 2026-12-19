@@ -38,13 +38,24 @@ type CanvasIdentity = Pick<
   'id' | 'providerId' | 'profileId' | 'containerId' | 'name'
 >
 
-/** A write may omit where the canvas lives; it stays where it was. */
-function canvasIdentity(input: CanvasIdentity, existing: LocalCanvasMeta | null): CanvasIdentity {
+/**
+ * A write may omit where the canvas lives; it stays where it was. `placed` says the input names
+ * the workspace the provider has it in, which then wins; otherwise the workspace the copy is
+ * recorded in does, since only a move changes it and a tab that was open on the document may still
+ * save to the one it had before the move.
+ */
+function canvasIdentity(
+  input: CanvasIdentity,
+  existing: LocalCanvasMeta | null,
+  placed: boolean
+): CanvasIdentity {
   return {
     id: input.id,
     providerId: input.providerId,
     profileId: input.profileId ?? existing?.profileId,
-    containerId: input.containerId ?? existing?.containerId,
+    containerId: placed
+      ? (input.containerId ?? existing?.containerId)
+      : (existing?.containerId ?? input.containerId),
     name: input.name
   }
 }
@@ -72,7 +83,8 @@ export function buildWriteMeta(
   hasThumb: boolean
 ): LocalCanvasMeta {
   return {
-    ...canvasIdentity(input, existing),
+    // Bytes straight from the provider come from the workspace it lists them in.
+    ...canvasIdentity(input, existing, input.remoteRevision !== undefined),
     updatedAt: input.updatedAt ?? new Date().toISOString(),
     revision: input.revision ?? (existing ? existing.revision + 1 : 1),
     syncStatus: input.syncStatus ?? 'pending',
@@ -95,7 +107,8 @@ export function buildIndexMeta(
   existing: LocalCanvasMeta | null
 ): LocalCanvasMeta {
   return {
-    ...canvasIdentity(input, existing),
+    // An index row is the provider's own listing.
+    ...canvasIdentity(input, existing, true),
     updatedAt: input.updatedAt,
     revision: input.revision ?? existing?.revision ?? 1,
     syncStatus: input.syncStatus,

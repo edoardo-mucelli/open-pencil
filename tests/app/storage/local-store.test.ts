@@ -109,6 +109,53 @@ describe('local canvas store (IndexedDB)', () => {
 describe.each([
   ['memory', createMemoryLocalCanvasStore],
   ['IndexedDB', createIdbLocalCanvasStore]
+] as const)('where a local canvas is (%s)', (_kind, createStore) => {
+  const write = (
+    store: ReturnType<typeof createStore>,
+    id: string,
+    containerId: string,
+    remoteRevision?: string
+  ) =>
+    store.writeCanvas({
+      id,
+      providerId: 'openpencil-cloud',
+      profileId: 'server',
+      containerId,
+      name: 'Poster',
+      figBytes: new Uint8Array([1]),
+      remoteRevision
+    })
+
+  test('stays in the workspace it was moved to when a tab saves to the one it left', async () => {
+    const store = createStore()
+    const id = `moved-${crypto.randomUUID()}`
+    await write(store, id, 'source')
+    await store.updateMeta(id, { containerId: 'design' })
+
+    const saved = await write(store, id, 'source')
+    expect(saved.containerId).toBe('design')
+    expect((await store.getMeta(id))?.containerId).toBe('design')
+  })
+
+  test('is the workspace the provider lists the bytes in when they come from it', async () => {
+    const store = createStore()
+    const id = `listed-${crypto.randomUUID()}`
+    await write(store, id, 'source')
+
+    expect((await write(store, id, 'design', 'r2')).containerId).toBe('design')
+  })
+
+  test('is the workspace its first write names', async () => {
+    const store = createStore()
+    expect((await write(store, `first-${crypto.randomUUID()}`, 'source')).containerId).toBe(
+      'source'
+    )
+  })
+})
+
+describe.each([
+  ['memory', createMemoryLocalCanvasStore],
+  ['IndexedDB', createIdbLocalCanvasStore]
 ] as const)('local canvas covers (%s)', (_kind, createStore) => {
   test('keeps the cover a write drew for its revision until a write without one', async () => {
     const store = createStore()

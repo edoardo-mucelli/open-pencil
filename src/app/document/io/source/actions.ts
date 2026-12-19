@@ -274,6 +274,16 @@ export function createDocumentSourceActions({
   }
 
   /**
+   * Points the open stored document `documentId` at the workspace `to` it was moved to, so its next
+   * save goes there and not back to the workspace it left. Any other document is left alone.
+   */
+  function followStorageMove(documentId: string, to: StorageLocation) {
+    const binding = getStorageBinding()
+    if (binding?.documentId !== documentId) return
+    setStorageBinding({ ...binding, ...storageLocationOf(to) })
+  }
+
+  /**
    * Saves the open document through `keeper`, such as the page the app is framed in, from now on.
    * It stays named as it was opened, and counts as saved.
    */
@@ -411,6 +421,7 @@ export function createDocumentSourceActions({
     onAutosaveFailed: autosaveFailed.on,
     setDocumentSource,
     setStorageDocumentSource,
+    followStorageMove,
     setPlannedFilePath,
     saveFigFileToPath,
     saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) =>
