@@ -1,24 +1,21 @@
 <script setup lang="ts">
-import { tv } from "tailwind-variants";
-import { computed, ref } from "vue";
+import { tv } from 'tailwind-variants'
+import { computed, ref } from 'vue'
 
-import { splitFolderName } from "@open-pencil/cloud/contract";
-import { useMessages } from "@open-pencil/vue/i18n";
+import { splitFolderName } from '@open-pencil/cloud/contract'
+import { useMessages } from '@open-pencil/vue/i18n'
 
-import {
-  MOVE_FAILURE_MESSAGES,
-  type MoveState,
-} from "@/app/cloud/documents/move";
-import type { FolderListing, MoveLocation } from "@/app/home/folders/picker";
-import type { SaveDestination } from "@/components/save-to/types";
-import AppButton from "@/components/ui/button/AppButton.vue";
-import AppDialogCancel from "@/components/ui/dialog/AppDialogCancel.vue";
-import AppFormDialog from "@/components/ui/dialog/AppFormDialog.vue";
-import saveToTheme from "@/theme/save-to";
+import { MOVE_FAILURE_MESSAGES, type MoveState } from '@/app/cloud/documents/move'
+import type { FolderListing, MoveLocation } from '@/app/home/folders/picker'
+import type { SaveDestination } from '@/components/save-to/types'
+import AppButton from '@/components/ui/button/AppButton.vue'
+import AppDialogCancel from '@/components/ui/dialog/AppDialogCancel.vue'
+import AppFormDialog from '@/components/ui/dialog/AppFormDialog.vue'
+import saveToTheme from '@/theme/save-to'
 
-import MoveDocumentTree from "./MoveDocumentTree.vue";
+import MoveDocumentTree from './MoveDocumentTree.vue'
 
-const saveTo = tv(saveToTheme);
+const saveTo = tv(saveToTheme)
 
 /**
  * Moving a Cloud document into a workspace of its server, or into a folder of one, its own
@@ -27,36 +24,34 @@ const saveTo = tv(saveToTheme);
  */
 const { name, destinations, listings, current, state } = defineProps<{
   /** The document's name. */
-  name: string;
+  name: string
   /** The workspaces it may go to. */
-  destinations: SaveDestination[];
+  destinations: SaveDestination[]
   /** What each workspace holds, by destination key, as far as it has been read. */
-  listings: Readonly<Record<string, FolderListing>>;
+  listings: Readonly<Record<string, FolderListing>>
   /** The workspace and folder it is in now. */
-  current: MoveLocation | null;
-  state: MoveState;
-}>();
+  current: MoveLocation | null
+  state: MoveState
+}>()
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false })
 /** The place picked; nothing is picked until the person picks one. */
-const selection = defineModel<MoveLocation | null>("selection", {
-  default: null,
-});
-const emit = defineEmits<{ move: []; load: [key: string] }>();
+const selection = defineModel<MoveLocation | null>('selection', { default: null })
+const emit = defineEmits<{ move: []; load: [key: string] }>()
 
-const ui = saveTo();
-const t = useMessages("cloud/editor");
+const ui = saveTo()
+const t = useMessages('cloud/editor')
 /** The folders are what the tree shows; the heading names the document as its card does. */
-const leafName = computed(() => splitFolderName(name).leaf || name);
-const moving = computed(() => state.kind === "moving");
+const leafName = computed(() => splitFolderName(name).leaf || name)
+const moving = computed(() => state.kind === 'moving')
 const error = computed(() =>
-  state.kind === "error" ? t.value[MOVE_FAILURE_MESSAGES[state.failure]] : null,
-);
+  state.kind === 'error' ? t.value[MOVE_FAILURE_MESSAGES[state.failure]] : null
+)
 /** While a new folder is being named, Escape leaves the name rather than the dialog. */
-const creating = ref(false);
+const creating = ref(false)
 
 function keepDialogWhileNaming(event: KeyboardEvent) {
-  if (creating.value) event.preventDefault();
+  if (creating.value) event.preventDefault()
 }
 </script>
 
