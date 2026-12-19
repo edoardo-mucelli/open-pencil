@@ -153,7 +153,8 @@ export function createCloudStorageAdapter(
           cloud,
           documentId: id,
           document,
-          name,
+          // The server's name stands unless the person renamed the document since opening it.
+          name: options?.renamed ? name : undefined,
           kind,
           baseRevision,
           cover: options?.cover,

@@ -336,10 +336,24 @@ describe('Cloud storage adapter', () => {
     const bytes = new TextEncoder().encode('design')
     const first = await storage.putDocument(id, bytes, { name: 'Untitled', updatedAt: '' })
     await storage.putDocument(id, bytes, { name: 'Checkout', updatedAt: '' }, undefined, {
-      baseRevision: first.revision
+      baseRevision: first.revision,
+      renamed: true
     })
     expect(await storage.getDocumentMetadata?.(id)).toMatchObject({ name: 'Checkout' })
     expect(await storage.listDocuments()).toMatchObject([{ id, name: 'Checkout' }])
+  })
+
+  test('keeps the name the server has when the document was not renamed', async () => {
+    const storage = adapter(cloudServer())
+    const id = crypto.randomUUID()
+    const bytes = new TextEncoder().encode('design')
+    const first = await storage.putDocument(id, bytes, { name: 'Checkout', updatedAt: '' })
+    // An older copy of the name, as a collaboration room or this device can hold after a rename.
+    await storage.putDocument(id, bytes, { name: 'Shop / Checkout', updatedAt: '' }, undefined, {
+      baseRevision: first.revision,
+      renamed: false
+    })
+    expect(await storage.getDocumentMetadata?.(id)).toMatchObject({ name: 'Checkout' })
   })
 
   test('saves a name Cloud accepts, whatever the editor calls the document', async () => {
@@ -351,7 +365,8 @@ describe('Cloud storage adapter', () => {
     // Cloud keeps 255 UTF-16 units; the emoji's second half would be the 256th, so it goes whole.
     const kept = 'a'.repeat(254)
     await storage.putDocument(id, bytes, { name: `${kept}😀 tail`, updatedAt: '' }, undefined, {
-      baseRevision: first.revision
+      baseRevision: first.revision,
+      renamed: true
     })
     expect(await storage.getDocumentMetadata?.(id)).toMatchObject({ name: kept })
   })

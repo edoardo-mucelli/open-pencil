@@ -26,6 +26,11 @@ type DocumentWriterOptions = {
   setLastWriteTime: (time: number) => void
   /** Draws the cover storage shows of the document as it is saved, with the provider's `draw`. */
   buildCover?: (draw: StorageCoverDrawer) => Uint8Array | null
+  /**
+   * Whether the name changed since the stored document was opened, so syncing sends it; without
+   * this, every save to storage sends the name.
+   */
+  renamed?: () => boolean
   /** A desktop save replaced the file, which a watcher on the old one may no longer see. */
   onFileReplaced?: () => void
   onWriteSuccess?: (version: number) => void | Promise<void>
@@ -106,6 +111,7 @@ export function createDocumentWriter({
   setSavedVersion,
   setLastWriteTime,
   buildCover,
+  renamed,
   onFileReplaced,
   onWriteSuccess
 }: DocumentWriterOptions) {
@@ -133,12 +139,15 @@ export function createDocumentWriter({
         // Drawn before the file is read out, from the same state the file holds.
         const draw = storageCoverDrawer(storage.providerId)
         const coverBytes = draw ? (buildCover?.(draw) ?? null) : null
+        const name = state.documentName || 'Untitled'
+        const nameChanged = renamed?.() ?? true
         await persistStorageCanvasLocally({
           ...storageLocationOf(storage),
           canvasId: storage.documentId,
-          name: state.documentName || 'Untitled',
+          name,
           figBytes: await new Response(stream).blob(),
-          coverBytes
+          coverBytes,
+          renamed: nameChanged
         })
         return await finishWrite(version)
       }

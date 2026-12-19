@@ -61,6 +61,11 @@ export type StoragePutOptions = {
   baseRevision?: string | null
   /** The cover the save drew, which a provider that shows covers, as Cloud does, stores with it. */
   cover?: Uint8Array | null
+  /**
+   * Whether the name changed since the document was opened. A provider that keeps the name apart
+   * from the file, as Cloud does, sends it only then, so an old name never replaces a newer one.
+   */
+  renamed?: boolean
 }
 
 /**

@@ -100,7 +100,7 @@ async function runJob(job: OutboxJob): Promise<void> {
       ({ transferredBytes, totalBytes }) => {
         if (totalBytes) setUploadProgress(job.canvasId, transferredBytes / totalBytes)
       },
-      { baseRevision: meta.remoteRevision ?? null, cover }
+      { baseRevision: meta.remoteRevision ?? null, cover, renamed: meta.renamed === true }
     )
   } finally {
     setUploadProgress(job.canvasId, null)

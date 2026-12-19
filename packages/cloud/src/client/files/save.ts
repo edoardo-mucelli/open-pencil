@@ -46,7 +46,8 @@ export async function saveCloudDocument(input: {
   >
   documentId: string
   document: PreparedCloudDocument
-  name: string
+  /** The name to give the document with this revision; left out, it keeps the one it has. */
+  name?: string
   kind: DocumentSummary['kind']
   baseRevision: string | null
   /** A PNG of the file at `CLOUD_COVER_SIZE` for the gallery and link previews; null for none. */

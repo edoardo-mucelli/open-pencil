@@ -20,6 +20,8 @@ export type PersistStorageCanvasOptions = StorageLocation & {
   figBytes: Uint8Array | Blob
   /** The cover the save drew, for a provider that shows one; syncing sends it with the file. */
   coverBytes?: Uint8Array | null
+  /** The name changed since the document was opened, so syncing sends it. */
+  renamed?: boolean
 }
 
 /** The preview a `.fig` carries, read in place. */
@@ -57,7 +59,8 @@ export async function persistStorageCanvasLocally(
     figBytes: options.figBytes,
     thumbBytes: thumbnailBytes,
     coverBytes: options.coverBytes,
-    syncStatus: 'pending'
+    syncStatus: 'pending',
+    renamed: options.renamed
   })
   await runtime.enqueueCanvas(options.canvasId, metadata.revision)
   emitStorageWorkspaceEvent({

@@ -69,6 +69,23 @@ export function createDocumentSourceActions({
   getRenderer
 }: DocumentSourceOptions) {
   const changes = createDocumentChanges(editor)
+  /**
+   * The name a stored document had when this tab opened or created it. Saves send the name only
+   * once it differs, as after a rename here or one a peer made in the room, so a name an older
+   * copy holds never replaces a rename made elsewhere. Any other stored document sends its name.
+   */
+  let storedName: { documentId: string; name: string } | null = null
+
+  function nameChanged(): boolean {
+    const binding = getStorageBinding()
+    if (!binding || storedName?.documentId !== binding.documentId) return true
+    return storedName.name !== state.documentName
+  }
+
+  /** Takes `name` as the stored document's own, unless this tab already holds it under a name. */
+  function holdStoredName(documentId: string, name: string) {
+    if (storedName?.documentId !== documentId) storedName = { documentId, name }
+  }
 
   /** Runs a save, marking the revision it started from saved if it succeeds, releasing it if not. */
   async function saveAndTrack(save: () => Promise<boolean>) {
@@ -158,6 +175,7 @@ export function createDocumentSourceActions({
       const renderer = getRenderer()
       return renderer ? draw(editor.graph, renderer, state.currentPageId) : null
     },
+    renamed: nameChanged,
     startWatchingFile: () => {
       void startWatchingFile()
     },
@@ -237,6 +255,8 @@ export function createDocumentSourceActions({
     setSourceIdentity({ handle: null, path: null })
     setDocumentKeeper(null)
     setStorageBinding(binding)
+    // Shown again after a conflict, the document keeps the name it opened with, renamed or not.
+    holdStoredName(binding.documentId, documentName)
     state.documentName = documentName
     state.autosaveEnabled = true
     markDocumentOpened()
@@ -352,7 +372,10 @@ export function createDocumentSourceActions({
       setFilePath(null)
       setDocumentKeeper(null)
       setDownloadName(documentFileName(state.documentName, state.documentKind))
-      setStorageBinding({ ...storageLocationOf(location), documentId: createCanvasId() })
+      const documentId = createCanvasId()
+      setStorageBinding({ ...storageLocationOf(location), documentId })
+      // Its first save creates it under this name.
+      holdStoredName(documentId, state.documentName)
     })
     if (saved) {
       setSourceIdentity({ handle: null, path: null })

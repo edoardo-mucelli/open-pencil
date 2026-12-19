@@ -36,6 +36,8 @@ function revisionedProvider() {
   const writes: { id: string; base: string | null }[] = []
   /** The cover each write carried, by write. */
   const covers: (number[] | null)[] = []
+  /** Whether each write said its name changed, by write. */
+  const renames: (boolean | undefined)[] = []
   // The Cloud adapter can report a conflict without being able to name the newer revision.
   let conflictsNameRevision = true
   /** Ids of documents in the provider's Trash, which take no saves. */
@@ -63,6 +65,7 @@ function revisionedProvider() {
       writes.push({ id, base })
       if (trashed.has(id)) throw new StorageDocumentInTrashError('In Trash')
       covers.push(options?.cover ? [...options.cover] : null)
+      renames.push(options?.renamed)
       if (current && current.revision !== base) {
         throw new StorageRevisionConflictError(conflictsNameRevision ? current.revision : null)
       }
@@ -82,6 +85,7 @@ function revisionedProvider() {
     documents,
     writes,
     covers,
+    renames,
     trashed,
     hideConflictRevisions() {
       conflictsNameRevision = false
@@ -170,6 +174,20 @@ describe('storage revisions', () => {
     await save('canvas-1', [1, 2])
 
     expect(provider.covers).toEqual([[9, 9], null])
+  })
+
+  test('says the name changed only with a save that came after a rename', async () => {
+    await save('canvas-1', [1])
+    await persistStorageCanvasLocally({
+      ...location,
+      canvasId: 'canvas-1',
+      name: 'Checkout',
+      figBytes: new Uint8Array([1, 2]),
+      renamed: true
+    })
+    await drain()
+
+    expect(provider.renames).toEqual([false, true])
   })
 
   test('keeps both versions and waits for a choice when someone else saved first', async () => {

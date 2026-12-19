@@ -68,6 +68,47 @@ describe('opening a document', () => {
   })
 })
 
+describe('saving a stored document', () => {
+  /** Saves the stored document and answers whether the save said its name changed. */
+  async function saveRenamed(): Promise<boolean | undefined> {
+    const persist = vi
+      .spyOn(storageSync, 'persistStorageCanvasLocally')
+      .mockResolvedValue({ revision: 1 })
+    try {
+      store.markDocumentChanged()
+      expect(await store.saveFigFile()).toBe(true)
+      return persist.mock.calls[0]?.[0].renamed
+    } finally {
+      persist.mockRestore()
+    }
+  }
+
+  test('leaves its name to storage until it is renamed', async () => {
+    storedDocument()
+    expect(await saveRenamed()).toBe(false)
+    store.renameDocument('Checkout')
+    expect(await saveRenamed()).toBe(true)
+  })
+
+  test('sends a name a peer gave it in the room, which is a rename too', async () => {
+    storedDocument()
+    store.state.documentName = 'Checkout'
+    expect(await saveRenamed()).toBe(true)
+  })
+
+  test('keeps a rename once the document is shown again after a conflict', async () => {
+    storedDocument().renameDocument('Checkout')
+    store.setStorageDocumentSource(CLOUD, store.state.documentName)
+    expect(await saveRenamed()).toBe(true)
+  })
+
+  test('takes the name of another stored document opened in the tab as its own', async () => {
+    storedDocument().renameDocument('Checkout')
+    store.setStorageDocumentSource({ ...CLOUD, documentId: 'other' }, 'Pricing')
+    expect(await saveRenamed()).toBe(false)
+  })
+})
+
 describe('a document a keeper keeps', () => {
   function keptDocument(keep: (file: File) => Promise<void>) {
     store = createEditorStore(new SceneGraph())

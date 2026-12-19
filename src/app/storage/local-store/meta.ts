@@ -68,6 +68,7 @@ export function buildWriteMeta(
     hasThumb,
     figSize: input.figBytes instanceof Blob ? input.figBytes.size : input.figBytes.byteLength,
     lastOpenedAt: existing?.lastOpenedAt,
+    renamed: input.renamed,
     ...writtenRevisions(input, existing)
   }
 }
@@ -88,7 +89,8 @@ export function buildIndexMeta(
     hasFig: input.hasFig ?? existing?.hasFig ?? false,
     hasThumb: input.hasThumb ?? existing?.hasThumb ?? false,
     remoteRevision: input.remoteRevision ?? existing?.remoteRevision ?? null,
-    conflictRevision: existing?.conflictRevision ?? null
+    conflictRevision: existing?.conflictRevision ?? null,
+    renamed: existing?.renamed
   }
 }
 

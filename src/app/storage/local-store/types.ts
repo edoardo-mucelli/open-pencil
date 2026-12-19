@@ -32,6 +32,8 @@ export type LocalCanvasMeta = LocalCanvasLocation & {
   remoteRevision?: string | null
   /** The newer provider revision found when an upload conflicted, kept until resolved. */
   conflictRevision?: string | null
+  /** Whether the save that wrote this copy came after a rename; only then does syncing send the name. */
+  renamed?: boolean
 }
 
 /** Index-only row for remote canvases not yet downloaded (no fig body). */
@@ -62,6 +64,8 @@ export type LocalCanvasWriteInput = LocalCanvasLocation & {
   syncStatus?: LocalSyncStatus
   /** Replaces the base revision, as when the bytes come straight from the provider. */
   remoteRevision?: string | null
+  /** The name changed since the document was opened, so syncing sends it. */
+  renamed?: boolean
 }
 
 /** The state a copy must still be in for a conditional removal to go ahead. */
