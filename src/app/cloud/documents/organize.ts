@@ -98,7 +98,7 @@ export async function renameCloudFolder(input: {
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }
-  emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
+  emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'organized' })
   return { ok: true }
 }
 
@@ -112,7 +112,7 @@ export async function trashCloudFolder(input: {
   if (!client || !location.containerId) return { ok: false, failure: 'unavailable' }
   try {
     const count = await client.trashFolder(folderId)
-    emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
+    emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'organized' })
     return { ok: true, count }
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }

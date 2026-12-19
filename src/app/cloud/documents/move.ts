@@ -108,9 +108,9 @@ async function followMoved(
   }
   const [only] = documentIds
   const documentId = documentIds.length === 1 ? only : undefined
-  emitStorageWorkspaceEvent({ ...storageLocationOf(from), documentId, kind: 'changed' })
+  emitStorageWorkspaceEvent({ ...storageLocationOf(from), documentId, kind: 'organized' })
   if (!sameWorkspace) {
-    emitStorageWorkspaceEvent({ ...storageLocationOf(to), documentId, kind: 'changed' })
+    emitStorageWorkspaceEvent({ ...storageLocationOf(to), documentId, kind: 'organized' })
   }
 }
 
@@ -376,7 +376,11 @@ export function useCloudDocumentMove(options: {
       subject:
         request.kind === 'folder'
           ? { kind: 'folder', name: request.name }
-          : { kind: 'documents', count: request.documents.length, label: request.documents.at(0)?.name ?? '' },
+          : {
+              kind: 'documents',
+              count: request.documents.length,
+              label: request.documents.at(0)?.name ?? ''
+            },
       workspace: chosen.label,
       folder: foldersOf(place.key).find((folder) => folder.id === place.folderId)?.name ?? null
     })

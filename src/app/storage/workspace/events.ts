@@ -2,7 +2,12 @@ import type { StorageLocation } from '@/app/integrations/storage/types'
 
 export type StorageWorkspaceEvent = StorageLocation & {
   documentId?: string
-  kind: 'changed' | 'synced'
+  /**
+   * `changed`: something stored here changed, as a save does; `synced`: an upload finished;
+   * `organized`: documents or folders were moved, renamed or put in Trash, so where a document sits
+   * and what its folders are called may differ. A save never says `organized`.
+   */
+  kind: 'changed' | 'synced' | 'organized'
 }
 
 type StorageWorkspaceListener = (event: StorageWorkspaceEvent) => void
