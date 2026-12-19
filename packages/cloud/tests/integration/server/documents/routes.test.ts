@@ -97,6 +97,42 @@ describe('Cloud document routes', () => {
     }
   })
 
+  test('renames a document for whoever may edit it, with no new revision', async () => {
+    const context = await testApp()
+    try {
+      const { api, workspaceId } = context
+      const { document } = await api.documents.create({
+        params: { workspaceId },
+        body: { name: 'Homepage' }
+      })
+      const update = (name: string) =>
+        outcome(api.documents.update({ params: { documentId: document.id }, body: { name } }))
+      const summary = async () =>
+        (await api.documents.summary({ params: { documentId: document.id } })).document
+
+      expect(await update('Landing')).toBe('ok')
+      expect(await summary()).toEqual({ ...document, name: 'Landing' })
+      expect((await api.documents.list({ params: { workspaceId } })).documents).toMatchObject([
+        { id: document.id, name: 'Landing' }
+      ])
+      // A name is trimmed text of some length, as at creation.
+      expect(await update('   ')).toMatchObject({ status: 400 })
+      expect((await summary()).name).toBe('Landing')
+
+      // A viewer may not rename it.
+      await context.runtime.database
+        .insertInto('workspaceMember')
+        .values({ workspaceId, userId: 'bob', role: 'viewer' })
+        .execute()
+      context.setActor({ userId: 'bob', email: 'bob@example.com', name: 'Bob' })
+      expect(await update('Mine now')).toEqual({ status: 403, code: 'forbidden' })
+      context.setActor(actor)
+      expect((await summary()).name).toBe('Landing')
+    } finally {
+      await context.runtime.close()
+    }
+  })
+
   test.each([false, true])(
     'commits immutable revisions with direct grant: %s',
     async (directGrant) => {

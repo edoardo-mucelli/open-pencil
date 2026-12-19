@@ -145,6 +145,56 @@ describe('moving a folder to another workspace', () => {
     }
   })
 
+  test('leaves a document an administrator took down at the top of its workspace', async () => {
+    const context = await moveApp()
+    try {
+      const product = await context.folder('Product')
+      const roadmap = await context.folder('Roadmap', product)
+      const plan = await context.create('Plan')
+      const taken = await context.create('Taken')
+      await context.save(plan, [photo])
+      await context.save(taken, [logo])
+      await context.move(plan, context.studio, roadmap)
+      await context.move(taken, context.studio, roadmap)
+      await context.runtime.database
+        .updateTable('document')
+        .set({ disabledAt: new Date() })
+        .where('id', '=', taken)
+        .execute()
+
+      // The folder goes, rather than being refused for the one document nobody may move.
+      expect(await outcome(moveFolder(context, product, context.archive, null))).toBe('ok')
+
+      expect(await context.folderRows(context.archive)).toMatchObject({
+        [product]: { parentId: null, trashed: false },
+        [roadmap]: { parentId: product, trashed: false }
+      })
+      expect(await context.place(plan)).toMatchObject({
+        workspaceId: context.archive,
+        folderId: roadmap
+      })
+      expect(await context.place(taken)).toMatchObject({
+        workspaceId: context.studio,
+        folderId: null
+      })
+      // Its image stays with it, and both workspaces count what reconciling would count.
+      expect(Object.keys(await context.imageRows(context.studio))).toEqual([logo.checksum])
+      expect(await context.usage()).toMatchObject({ corrections: [] })
+      // Brought back, it shows at the top of the workspace it was in.
+      await context.runtime.database
+        .updateTable('document')
+        .set({ disabledAt: null })
+        .where('id', '=', taken)
+        .execute()
+      expect(await context.place(taken)).toMatchObject({
+        workspaceId: context.studio,
+        folderId: null
+      })
+    } finally {
+      await context.runtime.close()
+    }
+  })
+
   test('moves nothing when one document cannot go', async () => {
     const context = await moveApp()
     try {

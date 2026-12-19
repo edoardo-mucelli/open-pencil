@@ -18,6 +18,7 @@ describe('Cloud migrations', () => {
         'document_current_revision_id_fkey',
         'revision_image_workspace_id_checksum_fkey',
         'document_grant_document_id_user_id_key',
+        'document_folder_workspace_id_idx',
         'workspace_member_pkey',
         'document_room_update_pkey',
         'transactional_email_kind_check',

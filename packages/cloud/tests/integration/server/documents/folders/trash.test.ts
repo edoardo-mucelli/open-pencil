@@ -65,39 +65,76 @@ describe('a folder in Trash', () => {
     }
   })
 
-  test('goes all at once or not at all, by what the person may delete', async () => {
+  test('is folder management: a viewer never does it, even for a folder of their own documents', async () => {
     const context = await moveApp()
     try {
       await context.join('bob', context.studio, 'editor')
+      const mine = await context.folder('Mine')
       const shared = await context.folder('Shared')
       context.as('bob')
       const bobs = await context.create('Bobs')
-      await context.move(bobs, context.studio, shared)
+      await context.move(bobs, context.studio, mine)
+      await context.move(await context.create('Also bobs'), context.studio, shared)
       context.as('alice')
       const alices = await context.create('Alices')
       await context.move(alices, context.studio, shared)
-      // Bob, made a viewer, may still delete the document he made, but not Alice's.
-      await context.runtime.database
-        .updateTable('workspaceMember')
-        .set({ role: 'viewer' })
-        .where('workspaceId', '=', context.studio)
-        .where('userId', '=', people.bob.userId)
-        .execute()
+      // Bob, made a viewer, may still delete the documents he made.
+      const setRole = (role: 'viewer' | 'editor') =>
+        context.runtime.database
+          .updateTable('workspaceMember')
+          .set({ role })
+          .where('workspaceId', '=', context.studio)
+          .where('userId', '=', people.bob.userId)
+          .execute()
+      await setRole('viewer')
 
       context.as('bob')
-      expect(
-        await outcome(context.api.documents.trashFolder({ params: { folderId: shared } }))
-      ).toEqual({ status: 403, code: 'folder_not_trashable' })
+      for (const folderId of [mine, shared]) {
+        expect(await outcome(context.api.documents.trashFolder({ params: { folderId } }))).toEqual({
+          status: 403,
+          code: 'forbidden'
+        })
+      }
       expect(await context.place(bobs)).toMatchObject({ trashed: false })
       expect(await context.place(alices)).toMatchObject({ trashed: false })
       expect(await context.folderRows(context.studio)).toMatchObject({
+        [mine]: { trashed: false },
         [shared]: { trashed: false }
       })
 
-      context.as('alice')
+      // An editor may delete anyone's documents, so the folder goes with all of them.
+      await setRole('editor')
       expect(await context.api.documents.trashFolder({ params: { folderId: shared } })).toEqual({
         count: 2
       })
+      context.as('alice')
+      expect(await context.api.documents.trashFolder({ params: { folderId: mine } })).toEqual({
+        count: 1
+      })
+    } finally {
+      await context.runtime.close()
+    }
+  })
+
+  test('leaves a document an administrator took down at the top of its workspace', async () => {
+    const context = await moveApp()
+    try {
+      const product = await context.folder('Product')
+      const taken = await context.create('Taken')
+      const plan = await context.create('Plan')
+      await context.move(taken, context.studio, product)
+      await context.move(plan, context.studio, product)
+      await context.runtime.database
+        .updateTable('document')
+        .set({ disabledAt: new Date() })
+        .where('id', '=', taken)
+        .execute()
+
+      expect(await context.api.documents.trashFolder({ params: { folderId: product } })).toEqual({
+        count: 1
+      })
+      expect(await context.place(taken)).toMatchObject({ folderId: null, trashed: false })
+      expect(await context.place(plan)).toMatchObject({ folderId: product, trashed: true })
     } finally {
       await context.runtime.close()
     }

@@ -87,21 +87,39 @@ revision has its own object key.
   (`src/server/documents/folders/`). A folder and its parent share a workspace, a document's
   folder is in its workspace, the tree has no cycles, and nothing live sits in a trashed folder.
   `document_folder_workspace_id_parent_id_name_key` keeps live siblings' names unique ignoring
-  case; a name is trimmed text of 1 to 255 characters, ` / ` included. Folder routes take a
-  session (no token route) and answer `folder_name_taken`, `folder_move_invalid`,
-  `folder_not_movable`, and `folder_not_trashable`: `GET` and `POST
-  /api/workspaces/:workspaceId/folders` list a workspace's live folders (any member) and make one
-  (`document:create`), `PATCH /api/folders/:folderId` renames one, `POST
-  /api/folders/:folderId/move` with `{ workspaceId, parentId }` moves one, and `POST
-  /api/folders/:folderId/trash` puts its subtree and every live document in it in Trash, all or
-  none, each document needing `edit` and `delete` (a disabled one leaves for the top level), and
-  answers `{ count }`. Trashed folders stay as tombstones; restoring a document revives its
-  folder's chain, or uses a live folder of the same name now in its place (`reviveFolder`).
+  case, and only for a name, since the route answers `folder_name_taken` for that index alone;
+  `document_folder_workspace_id_idx` (migration 027) serves the reads of a workspace's whole tree,
+  those in Trash too, which the unique index, holding live folders only, cannot. A name is trimmed
+  text of 1 to 255 characters, ` / ` included. Folder routes take a session (no token route) and
+  answer `folder_name_taken`, `folder_move_invalid`, `folder_not_movable`, and
+  `folder_not_trashable`: `GET` and `POST /api/workspaces/:workspaceId/folders` list a
+  workspace's live folders (any member) and make one (`document:create`), `PATCH
+  /api/folders/:folderId` renames one, `POST /api/folders/:folderId/move` with `{ workspaceId,
+  parentId }` moves one, and `POST /api/folders/:folderId/trash` puts its subtree and every live
+  document in it in Trash, all or none, and answers `{ count }`. Trash is folder management like
+  the rest, so it needs `document:create` in the workspace, an editor or an administrator: a
+  viewer is refused with `forbidden` even for an empty folder or one of their own documents.
+  Each document in it must also be one the person may edit and delete (a disabled one leaves for
+  the top level), which every document of the workspace is for those two roles, so
+  `folder_not_trashable` is the answer only to a role that may create documents but not delete
+  them. Trashed folders stay as tombstones; restoring a document revives its folder's chain, or
+  uses a live folder of the same name now in its place (`reviveFolder`). The folders are the
+  workspace's: a guest a share link lets in, and the list of documents shared with a person who is
+  no member, answer `folderId: null` for every document.
+- Changes to a workspace's folders take turns through one transaction lock per workspace
+  (`lockFolders`: `pg_advisory_xact_lock` on `document-folders:<workspace id>`), taken before any
+  row is locked or read by every change: making, renaming, moving, and trashing a folder, putting
+  documents in a folder or at the top, restoring a document from Trash, and a move of documents
+  or a folder between workspaces, which takes both workspaces' locks in ID order. Row locks
+  cannot do it: under READ COMMITTED a lock on the rows read does not stop a row added after the
+  read, and different changes locked the same folders and documents in different orders, which
+  deadlocks. A change that also locks documents does so after the folder lock, in ID order, and
+  the storage allowance's lock comes after both.
 - Moving documents, `POST /api/documents/:documentId/move` with `{ workspaceId, folderId }` or
   `POST /api/workspaces/:workspaceId/documents/move` with up to 100 `documentIds`, keeps each
   document's ID, revisions, versions, comments, grants, and share links, and the keys of its files,
   which are opaque. Within the workspace it is only a change of `folder_id`, needing `edit` on each
-  document, with no new epoch. Into another workspace (`src/server/documents/move.ts`) it needs
+  document, with no new epoch. Into another workspace (`src/server/documents/move/`) it needs
   `purge` on each document and `document:create` in the target, and is refused for a document in
   Trash, deleted forever, or taken down, an upload not yet committed or abandoned, a published
   library, and a document of the community gallery; a batch moves all or none. The images their
@@ -114,7 +132,16 @@ revision has its own object key.
   change in `workspaceStoredBytes` to its recorded usage, refusing a move that takes the target's
   owner past their plan. Moving a folder to another workspace is that same move for every live
   document of its subtree (a refusal answers `folder_not_movable`), and in the same transaction its
-  folder rows change workspace; documents in Trash stay behind at the old workspace's top level.
+  folder rows change workspace; documents in Trash, and those an administrator took down, stay
+  behind at the old workspace's top level, so a taken-down document never holds the folder back.
+  A move or a folder's Trash names its documents to the database in batches of 500, so a folder of
+  thousands of documents is no statement too long; it is still one transaction that holds the
+  workspace's folder lock, the documents' locks, and the storage allowance's lock until it ends,
+  and that checks each document on its own, so the cost of a large folder move grows with its
+  documents and the other changes to those workspaces' folders wait that long. The one list that
+  is not batched is the documents a move excludes when it asks which images others still use
+  (`checksumsUsedElsewhere`): a move of more than 65,535 documents at once is past what a
+  statement can carry. That is the known limit of moving a folder, and no cap stops it before.
 
 ### Version history
 

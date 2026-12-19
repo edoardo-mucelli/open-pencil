@@ -76,7 +76,10 @@ describe('folders of a workspace', () => {
           .insertInto('documentFolder')
           .values({ id: crypto.randomUUID(), workspaceId: context.studio, name: 'PRODUCT' })
           .execute()
-      ).rejects.toThrow()
+      ).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'document_folder_workspace_id_parent_id_name_key'
+      })
       // Inside another folder, or in another workspace, the name is free.
       expect(await create('Product', product)).toBe('ok')
       expect(await context.folder('Product', null, context.archive)).toBeString()
@@ -175,15 +178,58 @@ describe('folders of a workspace', () => {
     }
   })
 
+  test('stay the workspace’s own: a guest and a grant holder are told of none', async () => {
+    const context = await moveApp()
+    try {
+      const { api } = context
+      const product = await context.folder('Product')
+      const poster = await context.create('Poster')
+      await context.save(poster)
+      await context.move(poster, context.studio, product)
+      expect(
+        (await api.documents.summary({ params: { documentId: poster } })).document
+      ).toMatchObject({ folderId: product })
+
+      const share = await api.sharing.createShare({
+        params: { documentId: poster },
+        body: { permission: 'view' }
+      })
+      const guest = await api.publicSharing.document({
+        params: { shareId: share.share.id },
+        body: { secret: share.secret }
+      })
+      expect(guest.document.document).toMatchObject({ id: poster, folderId: null })
+
+      await context.runtime.database
+        .insertInto('documentGrant')
+        .values({
+          id: crypto.randomUUID(),
+          documentId: poster,
+          userId: people.bob.userId,
+          permission: 'view',
+          createdBy: people.alice.userId
+        })
+        .execute()
+      context.as('bob')
+      const { documents } = await api.documents.listShared()
+      expect(documents).toHaveLength(1)
+      expect(documents[0]).toMatchObject({ id: poster, folderId: null })
+    } finally {
+      await context.runtime.close()
+    }
+  })
+
   test('are changed by whoever may create documents in their workspace', async () => {
     const context = await moveApp()
     try {
       const product = await context.folder('Product')
+      const empty = await context.folder('Empty')
       const poster = await context.create('Poster')
       await context.move(poster, context.studio, product)
       await context.join('bob', context.studio, 'viewer')
       await context.join('carol', context.studio, 'editor')
       const trash = () => context.api.documents.trashFolder({ params: { folderId: product } })
+      const trashEmpty = () => context.api.documents.trashFolder({ params: { folderId: empty } })
       const changes = {
         create: () =>
           context.api.documents.createFolder({
@@ -201,14 +247,14 @@ describe('folders of a workspace', () => {
             body: { workspaceId: context.studio, parentId: null }
           })
       }
-      // A viewer lists them and changes none; Trash goes by what they may delete, as for a
-      // document, so a folder holding someone else's document stays.
+      // A viewer lists them and changes none, Trash included, whatever the folder holds: it is
+      // folder management, so even an empty folder stays.
       context.as('bob')
-      expect(await listed(context)).toEqual(['Product'])
-      for (const call of Object.values(changes)) {
+      expect(await listed(context)).toEqual(['Empty', 'Product'])
+      for (const call of [...Object.values(changes), trash, trashEmpty]) {
         expect(await outcome(call())).toEqual({ status: 403, code: 'forbidden' })
       }
-      expect(await outcome(trash())).toEqual({ status: 403, code: 'folder_not_trashable' })
+      expect(await listed(context)).toEqual(['Empty', 'Product'])
       // Someone outside the workspace learns nothing of them.
       await context.runtime.database
         .deleteFrom('workspaceMember')
@@ -220,13 +266,14 @@ describe('folders of a workspace', () => {
           context.api.documents.listFolders({ params: { workspaceId: context.studio } })
         )
       ).toEqual({ status: 404, code: 'not_found' })
-      for (const call of [...Object.values(changes), trash]) {
+      for (const call of [...Object.values(changes), trash, trashEmpty]) {
         expect(await outcome(call())).toEqual({ status: 404, code: 'not_found' })
       }
-      // An editor makes, renames, and moves them, and may delete the documents inside.
+      // An editor makes, renames, and moves them, and puts them in Trash with the documents inside.
       context.as('carol')
       expect(await outcome(changes.create())).toBe('ok')
       expect(await outcome(changes.rename())).toBe('ok')
+      expect(await outcome(trashEmpty())).toBe('ok')
       expect(await outcome(trash())).toBe('ok')
     } finally {
       await context.runtime.close()

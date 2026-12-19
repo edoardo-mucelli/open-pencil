@@ -242,8 +242,10 @@ export function createDocumentService(
       return access
     },
 
+    /** A document for a guest a share link let in, who sees none of its workspace's folders. */
     async downloadShared(documentId: string): Promise<DocumentDownload> {
-      return createDownload(documentId)
+      const download = await createDownload(documentId)
+      return { ...download, document: { ...download.document, folderId: null } }
     },
 
     /**

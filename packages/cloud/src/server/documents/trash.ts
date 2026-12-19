@@ -10,7 +10,7 @@ import * as v from 'valibot'
 
 import { trashedDocumentAllows } from './access'
 import { DocumentForbiddenError, DocumentNotFoundError, DocumentPurgeFailedError } from './errors'
-import { reviveFolder } from './folders/tree'
+import { lockFolders, reviveFolder } from './folders/tree'
 import { markPurged } from './purge'
 
 const uuidSchema = v.pipe(v.string(), v.uuid())
@@ -140,6 +140,14 @@ export function createDocumentTrash(
      */
     async restore(userId: string, documentId: string, now = new Date()): Promise<void> {
       await database.transaction().execute(async (transaction) => {
+        // The folders change before the document is held, as everywhere else (`lockFolders`); a
+        // document in Trash never changes workspace, so the one read here is the one held below.
+        const home = await transaction
+          .selectFrom('document')
+          .select('workspaceId')
+          .where('id', '=', documentId)
+          .executeTakeFirst()
+        if (home) await lockFolders(transaction, home.workspaceId)
         const { workspaceId, folderId } = await lockInTrash(transaction, userId, documentId, now)
         await transaction
           .updateTable('document')

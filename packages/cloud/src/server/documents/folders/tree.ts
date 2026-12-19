@@ -1,35 +1,14 @@
 import type { DocumentFolder } from '#cloud/contract'
-import type { CloudDatabase } from '#cloud/server/db'
-import type { Kysely, Transaction } from 'kysely'
+import type { CloudDatabase, DocumentFolderTable } from '#cloud/server/db'
+import { lockForTransaction } from '#cloud/server/db/expressions'
+import type { Kysely, Selectable, Transaction } from 'kysely'
 
 import { isRecord } from '@open-pencil/std/records'
 
 type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
 
-/** A folder's row as the tree reads it, one in Trash too. */
-export type FolderRow = {
-  id: string
-  workspaceId: string
-  parentId: string | null
-  name: string
-  createdAt: Date | string
-  updatedAt: Date | string
-  deletedAt: Date | string | null
-}
-
-const FOLDER_COLUMNS = [
-  'id',
-  'workspaceId',
-  'parentId',
-  'name',
-  'createdAt',
-  'updatedAt',
-  'deletedAt'
-] as const
-
-function toISOString(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : value
-}
+/** A folder's row, one in Trash too. */
+export type FolderRow = Selectable<DocumentFolderTable>
 
 /** A folder as the API answers it. */
 export function folderOutput(row: FolderRow): DocumentFolder {
@@ -37,25 +16,42 @@ export function folderOutput(row: FolderRow): DocumentFolder {
     id: row.id,
     parentId: row.parentId,
     name: row.name,
-    createdAt: toISOString(row.createdAt),
-    updatedAt: toISOString(row.updatedAt)
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
   }
 }
 
 /**
- * Every folder of the workspace, those in Trash too. In a transaction their rows hold until it
- * ends, so changes to one workspace's folders take turns and see each other's.
+ * Holds the folder lock of a workspace until the transaction ends. Every change to a workspace's
+ * folders, or that puts a document in one, takes it first, before any row lock, and a change that
+ * spans workspaces takes theirs in ID order: changes to one workspace's folders take turns, each
+ * reading what the last one wrote, and none waits on a row lock another holds while holding one
+ * that one needs. Row locks cannot do this: under READ COMMITTED a lock on the rows read does not
+ * stop a row inserted after the read, and rows locked in different orders deadlock.
+ */
+export async function lockFolders(
+  transaction: Transaction<CloudDatabase>,
+  ...workspaceIds: string[]
+): Promise<void> {
+  for (const workspaceId of [...new Set(workspaceIds)].toSorted()) {
+    await lockForTransaction(transaction, `document-folders:${workspaceId}`)
+  }
+}
+
+/**
+ * Every folder of the workspace, those in Trash too. In a transaction, a change that reads them
+ * to decide has taken `lockFolders` first, which is what makes what it read hold.
  */
 export async function workspaceFolders(
   executor: Executor,
   workspaceId: string
 ): Promise<FolderRow[]> {
-  const query = executor
+  return executor
     .selectFrom('documentFolder')
-    .select(FOLDER_COLUMNS)
+    .selectAll()
     .where('workspaceId', '=', workspaceId)
     .orderBy('id')
-  return executor.isTransaction ? query.forUpdate().execute() : query.execute()
+    .execute()
 }
 
 /** One folder, in Trash too. */
@@ -65,7 +61,7 @@ export async function findFolder(
 ): Promise<FolderRow | undefined> {
   return executor
     .selectFrom('documentFolder')
-    .select(FOLDER_COLUMNS)
+    .selectAll()
     .where('id', '=', folderId)
     .executeTakeFirst()
 }
@@ -136,16 +132,22 @@ function liveFolderNamed(
   )
 }
 
-/** Whether the database refused a row because a unique index already holds its key. */
-export function isUniqueViolation(error: unknown): boolean {
-  return isRecord(error) && error.code === '23505'
+/** The unique index that keeps live siblings' names apart (migration 026). */
+export const FOLDER_NAME_KEY = 'document_folder_workspace_id_parent_id_name_key'
+
+/**
+ * Whether the database refused a row because a live folder beside it has its name: that index
+ * alone, since a violation of any other is not a name taken.
+ */
+export function isFolderNameViolation(error: unknown): boolean {
+  return isRecord(error) && error.code === '23505' && error.constraint === FOLDER_NAME_KEY
 }
 
 /**
  * Brings back the folder a document restored from Trash was in, with the folders above it: each
  * one in Trash comes back where it was, or, when a live folder of the same name sits there now,
  * that one takes its place. Answers the folder the document goes in, none when the folder is not
- * the workspace's any more.
+ * the workspace's any more. The transaction holds the workspace's `lockFolders`.
  */
 export async function reviveFolder(
   transaction: Transaction<CloudDatabase>,
