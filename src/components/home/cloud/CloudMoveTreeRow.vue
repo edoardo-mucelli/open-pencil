@@ -8,7 +8,7 @@ import type { PickerNode } from '@/app/home/folders/picker'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import moveTreeTheme from '@/theme/home/move-tree'
 
-import MoveDocumentTreeDraft from './MoveDocumentTreeDraft.vue'
+import CloudMoveTreeDraft from './CloudMoveTreeDraft.vue'
 
 const moveTree = tv(moveTreeTheme)
 
@@ -89,7 +89,7 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     }}</AppButton>
   </div>
   <div v-else :style="indent">
-    <MoveDocumentTreeDraft
+    <CloudMoveTreeDraft
       :error="draftError"
       :pending="draftPending"
       @create="emit('create', $event)"

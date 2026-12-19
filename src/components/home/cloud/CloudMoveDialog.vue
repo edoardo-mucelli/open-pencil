@@ -16,7 +16,7 @@ import AppDialogCancel from '@/components/ui/dialog/AppDialogCancel.vue'
 import AppFormDialog from '@/components/ui/dialog/AppFormDialog.vue'
 import saveToTheme from '@/theme/save-to'
 
-import MoveDocumentTree from './MoveDocumentTree.vue'
+import CloudMoveTree from './CloudMoveTree.vue'
 
 const saveTo = tv(saveToTheme)
 
@@ -88,7 +88,7 @@ function keepDialogWhileNaming(event: KeyboardEvent) {
     @submit="emit('move')"
   >
     <fieldset v-if="destinations.length" :class="ui.stack()" :disabled="moving">
-      <MoveDocumentTree
+      <CloudMoveTree
         v-model:selection="selection"
         v-model:creating="creating"
         :destinations="destinations"

@@ -30,7 +30,7 @@ import AppPlaceholder from '@/components/ui/feedback/AppPlaceholder.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
 import moveTreeTheme from '@/theme/home/move-tree'
 
-import MoveDocumentTreeRow from './MoveDocumentTreeRow.vue'
+import CloudMoveTreeRow from './CloudMoveTreeRow.vue'
 
 const moveTree = tv(moveTreeTheme)
 
@@ -231,7 +231,7 @@ async function create(name: string) {
           @select="(event: CustomEvent) => choose(event, row.value)"
           @toggle="keepClickFromToggling"
         >
-          <MoveDocumentTreeRow
+          <CloudMoveTreeRow
             :node="row.value"
             :level="row.level"
             :expanded="isExpanded"

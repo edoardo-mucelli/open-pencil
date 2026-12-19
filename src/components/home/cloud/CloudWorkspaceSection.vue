@@ -36,7 +36,7 @@ import CloudNameDialog from './CloudNameDialog.vue'
 import CloudTrashDocumentsDialog from './CloudTrashDocumentsDialog.vue'
 import CloudTrashFolderDialog from './CloudTrashFolderDialog.vue'
 import CloudWorkspaceView from './CloudWorkspaceView.vue'
-import MoveDocumentDialog from './MoveDocumentDialog.vue'
+import CloudMoveDialog from './CloudMoveDialog.vue'
 import type { CloudDocumentRow } from './types'
 
 /** One workspace of the server Home shows, listed with this device's copies and their state. */
@@ -339,7 +339,7 @@ function refresh() {
     :location="location"
     :description="deletingDescription"
   />
-  <MoveDocumentDialog
+  <CloudMoveDialog
     v-model:selection="move.selection.value"
     :open="move.open.value"
     :heading="moveHeading"

@@ -7,7 +7,7 @@ import type { FolderRow } from '@/app/home/folders'
 import type { FolderListing, MoveLocation } from '@/app/home/folders/picker'
 import type { SaveDestination } from '@/components/save-to/types'
 
-import MoveDocumentDialog from './MoveDocumentDialog.vue'
+import CloudMoveDialog from './CloudMoveDialog.vue'
 
 type Args = {
   heading: string
@@ -80,7 +80,7 @@ async function makeFolder(
 }
 
 const meta = {
-  title: 'App/Cloud/Move Document Dialog',
+  title: 'App/Home/Cloud Move Dialog',
   tags: ['autodocs'],
   args: {
     heading: 'Move “Course summary”',
@@ -94,7 +94,7 @@ const meta = {
     onLoad: fn()
   },
   render: (args) => ({
-    components: { MoveDocumentDialog },
+    components: { CloudMoveDialog },
     setup: () => {
       const shown = ref({ ...args.listings })
       return {
@@ -106,7 +106,7 @@ const meta = {
     },
     template: `
       <div class="h-160">
-        <MoveDocumentDialog :open="true" v-model:selection="selection" :heading="args.heading" :description="args.description" :failed-heading="args.failedHeading" :blocked="args.blocked" :destinations="args.destinations" :listings="shown" :current="args.current" :state="args.state" :create-folder="createFolder" @move="args.onMove" @load="args.onLoad" />
+        <CloudMoveDialog :open="true" v-model:selection="selection" :heading="args.heading" :description="args.description" :failed-heading="args.failedHeading" :blocked="args.blocked" :destinations="args.destinations" :listings="shown" :current="args.current" :state="args.state" :create-folder="createFolder" @move="args.onMove" @load="args.onLoad" />
       </div>`
   })
 } satisfies Meta<Args>
