@@ -118,7 +118,9 @@ async function runJob(job: OutboxJob): Promise<void> {
         syncStatus: 'synced',
         lastSyncedAt: new Date().toISOString(),
         lastSyncError: null,
-        conflictRevision: null
+        conflictRevision: null,
+        // The upload sent the name this copy had, so nothing waits to be sent.
+        renamed: false
       },
       { expectedRevision: job.revision }
     )

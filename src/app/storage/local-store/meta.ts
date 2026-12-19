@@ -49,6 +49,22 @@ function canvasIdentity(input: CanvasIdentity, existing: LocalCanvasMeta | null)
   }
 }
 
+/**
+ * Whether the copy still asks the provider for its name. A rename waits for the upload that sends
+ * it, so a save that is no rename itself, such as one after renaming back or after reopening the
+ * document, keeps it; only that upload clears it, and so does bytes taken from the provider.
+ */
+function renamedByWrite(
+  input: LocalCanvasWriteInput,
+  existing: LocalCanvasMeta | null
+): boolean | undefined {
+  const waiting =
+    existing?.renamed === true &&
+    existing.syncStatus !== 'synced' &&
+    (input.syncStatus ?? 'pending') !== 'synced'
+  return waiting ? true : input.renamed
+}
+
 /** Meta row for a full canvas write (fig bytes present). */
 export function buildWriteMeta(
   input: LocalCanvasWriteInput,
@@ -68,7 +84,7 @@ export function buildWriteMeta(
     hasThumb,
     figSize: input.figBytes instanceof Blob ? input.figBytes.size : input.figBytes.byteLength,
     lastOpenedAt: existing?.lastOpenedAt,
-    renamed: input.renamed,
+    renamed: renamedByWrite(input, existing),
     ...writtenRevisions(input, existing)
   }
 }

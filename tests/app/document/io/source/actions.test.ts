@@ -102,6 +102,19 @@ describe('saving a stored document', () => {
     expect(await saveRenamed()).toBe(true)
   })
 
+  test('sends the name it opened with again when renamed back after a save sent another', async () => {
+    storedDocument().renameDocument('Checkout')
+    expect(await saveRenamed()).toBe(true)
+    store.renameDocument('Untitled')
+    expect(await saveRenamed()).toBe(true)
+  })
+
+  test('sends a name once, until it changes again', async () => {
+    storedDocument().renameDocument('Checkout')
+    expect(await saveRenamed()).toBe(true)
+    expect(await saveRenamed()).toBe(false)
+  })
+
   test('takes the name of another stored document opened in the tab as its own', async () => {
     storedDocument().renameDocument('Checkout')
     store.setStorageDocumentSource({ ...CLOUD, documentId: 'other' }, 'Pricing')
