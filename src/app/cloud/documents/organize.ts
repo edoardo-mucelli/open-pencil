@@ -49,7 +49,7 @@ type Outcome<T = object> = ({ ok: true } & T) | { ok: false; failure: OrganizeFa
 
 /** Renames a Cloud document. A name is only its name: it never moves the document to a folder. */
 export async function renameCloudDocument(input: {
-  client: Pick<CloudAPIClient, 'renameDocument'> | null
+  client: Pick<CloudAPIClient, 'updateDocument'> | null
   documentId: string
   location: StorageLocation
   name: string
@@ -57,7 +57,7 @@ export async function renameCloudDocument(input: {
   const { client, documentId, location, name } = input
   if (!client) return { ok: false, failure: 'unavailable' }
   try {
-    await client.renameDocument(documentId, name)
+    await client.updateDocument(documentId, { name })
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }

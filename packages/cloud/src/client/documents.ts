@@ -54,9 +54,6 @@ export function createDocumentRequests(
     async updateDocument(documentId: string, input: UpdateDocumentInput): Promise<void> {
       await contract.update({ params: { documentId }, body: input })
     },
-    async renameDocument(documentId: string, name: string): Promise<void> {
-      await contract.update({ params: { documentId }, body: { name } })
-    },
     /**
      * Puts a document in a folder of a workspace, or at its top with `folderId` null. Another
      * workspace the person may create in takes it with its history and shares.
@@ -70,19 +67,21 @@ export function createDocumentRequests(
         .document
     },
     /**
-     * Puts documents of the workspace `fromWorkspaceId` in a folder of `workspaceId`, or at its
-     * top, all of them or none; at most `CLOUD_MOVE_DOCUMENTS_MAX` at once.
+     * Puts `documentIds`, documents of the workspace `from`, in a folder of the workspace `to`, or
+     * at its top with `folderId` null, all of them or none; at most `CLOUD_MOVE_DOCUMENTS_MAX` at
+     * once.
      */
-    async moveDocuments(
-      fromWorkspaceId: string,
-      documentIds: string[],
-      workspaceId: string,
+    async moveDocuments(input: {
+      from: string
+      documentIds: string[]
+      to: string
       folderId: string | null
-    ): Promise<DocumentSummary[]> {
+    }): Promise<DocumentSummary[]> {
+      const { from, documentIds, to, folderId } = input
       return (
         await contract.moveMany({
-          params: { workspaceId: fromWorkspaceId },
-          body: { documentIds, workspaceId, folderId }
+          params: { workspaceId: from },
+          body: { documentIds, workspaceId: to, folderId }
         })
       ).documents
     },

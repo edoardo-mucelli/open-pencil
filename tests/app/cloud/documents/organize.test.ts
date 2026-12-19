@@ -130,8 +130,8 @@ describe('making, renaming, and trashing in a workspace', () => {
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
     const result = await renameCloudDocument({
       client: {
-        renameDocument: async (id, name) => {
-          asked.push([id, name])
+        updateDocument: async (id, input) => {
+          asked.push([id, input.name ?? ''])
         }
       },
       documentId: 'summary',
@@ -151,7 +151,7 @@ describe('making, renaming, and trashing in a workspace', () => {
     await keep('summary', 'Summary')
     const result = await renameCloudDocument({
       client: {
-        renameDocument: async () => {
+        updateDocument: async () => {
           throw refusal(403, 'forbidden')
         }
       },

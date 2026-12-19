@@ -230,14 +230,14 @@ describe('moving Cloud documents', () => {
     await keep('a', 'A')
     await keep('b', 'B')
     await keep('c', 'C')
-    const asked: [string, string[], string, string | null][] = []
+    const asked: unknown[] = []
     const result = await moveCloudDocuments({
       client: {
         moveDocument: async () => {
           throw new Error('several documents are one batch')
         },
-        moveDocuments: async (fromWorkspaceId, documentIds, workspaceId, folderId) => {
-          asked.push([fromWorkspaceId, documentIds, workspaceId, folderId])
+        moveDocuments: async (input) => {
+          asked.push(input)
           return []
         }
       },
@@ -247,7 +247,9 @@ describe('moving Cloud documents', () => {
       folderId: 'archive'
     })
     expect(result).toEqual({ ok: true })
-    expect(asked).toEqual([['source', ['a', 'b'], 'design', 'archive']])
+    expect(asked).toEqual([
+      { from: 'source', documentIds: ['a', 'b'], to: 'design', folderId: 'archive' }
+    ])
     expect((await store.getMeta('a'))?.containerId).toBe('design')
     expect((await store.getMeta('b'))?.containerId).toBe('design')
     expect((await store.getMeta('c'))?.containerId).toBe('source')

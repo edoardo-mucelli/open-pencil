@@ -148,7 +148,14 @@ export async function moveCloudDocuments(input: {
   }
   try {
     if (documentIds.length === 1) await client.moveDocument(only, workspaceId, folderId)
-    else await client.moveDocuments(from.containerId, [...documentIds], workspaceId, folderId)
+    else {
+      await client.moveDocuments({
+        from: from.containerId,
+        documentIds: [...documentIds],
+        to: workspaceId,
+        folderId
+      })
+    }
   } catch (error) {
     return { ok: false, failure: moveFailureOf(error) }
   }
