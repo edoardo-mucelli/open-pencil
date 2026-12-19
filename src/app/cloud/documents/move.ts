@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 
 import { CloudAPIError, type CloudAPIClient } from '@open-pencil/cloud/client'
 
+import type { FolderRow } from '@/app/home/folders'
 import {
   isBlockedLocation,
   sameLocation,
@@ -232,6 +233,12 @@ export interface MoveResult {
   folder: string | null
 }
 
+/** What the move dialog asks of a server. */
+type MoveClient = Pick<
+  CloudAPIClient,
+  'moveDocument' | 'moveDocuments' | 'moveFolder' | 'createFolder' | 'listFolders'
+>
+
 /** What making a folder in the move dialog came to: the place it is, or why it was refused. */
 export type CreateFolderOutcome =
   | { ok: true; place: MoveLocation }
@@ -249,7 +256,13 @@ export function useCloudDocumentMove(options: {
   workspace: () => StorageLocation
   moved: (result: MoveResult) => void
   created: () => void
+  /** The signed-in client of the server; its own unless a test stands in. */
+  client?: (serverId: string) => MoveClient | null
+  /** The workspaces of the server, as places; its own unless a test stands in. */
+  places?: (serverId: string) => SaveDestination[]
 }) {
+  const clientOf = options.client ?? serverClient
+  const placesOf = options.places ?? cloudServerDestinations
   const open = ref(false)
   /** What is asked about, kept while the dialog animates closed. */
   const target = shallowRef<MoveRequest | null>(null)
@@ -257,7 +270,7 @@ export function useCloudDocumentMove(options: {
   const selection = ref<MoveLocation | null>(null)
   const state = ref<MoveState>({ kind: 'ready' })
   const listings = ref<Record<string, FolderListing>>({})
-  const destinations = computed(() => moveDestinations(cloudServerDestinations(options.serverId())))
+  const destinations = computed(() => moveDestinations(placesOf(options.serverId())))
   /** The key of the workspace the request comes from, among the destinations. */
   const ownKey = computed(
     () =>
@@ -282,10 +295,23 @@ export function useCloudDocumentMove(options: {
   })
   // Answers of an earlier asking never fill a later one.
   let asking = 0
+  /**
+   * The folders made in the dialog before their workspace's listing was read, by workspace key: a
+   * read that started earlier may not have them, so they are put into it when it arrives.
+   */
+  let madeEarly = new Map<string, FolderRow[]>()
 
   const foldersOf = (key: string) => {
     const listing = listings.value[key] as FolderListing | undefined
     return listing?.state === 'ready' ? listing.folders : []
+  }
+
+  /** The listing read for `key`, with the folders made in the dialog meanwhile. */
+  function withMadeEarly(key: string, listing: FolderListing): FolderListing {
+    const made = madeEarly.get(key)
+    if (listing.state !== 'ready' || !made) return listing
+    const read = new Set(listing.folders.map((folder) => folder.id))
+    return { state: 'ready', folders: [...listing.folders, ...made.filter((f) => !read.has(f.id))] }
   }
 
   /** Reads the workspace of `key`, once, when the dialog first needs it. */
@@ -294,12 +320,13 @@ export function useCloudDocumentMove(options: {
     if (!workspaceId || (key in listings.value && listings.value[key]?.state !== 'failed')) return
     const own = asking
     listings.value = { ...listings.value, [key]: { state: 'loading' } }
-    const listing = await readWorkspaceFolders(serverClient(options.serverId()), workspaceId)
-    if (own === asking) listings.value = { ...listings.value, [key]: listing }
+    const listing = await readWorkspaceFolders(clientOf(options.serverId()), workspaceId)
+    if (own === asking) listings.value = { ...listings.value, [key]: withMadeEarly(key, listing) }
   }
 
   function ask(request: MoveRequest) {
     asking += 1
+    madeEarly = new Map()
     target.value = request
     selection.value = null
     listings.value = {}
@@ -337,23 +364,30 @@ export function useCloudDocumentMove(options: {
   async function createFolder(parent: MoveLocation, name: string): Promise<CreateFolderOutcome> {
     const workspaceId = destinations.value.find((entry) => entry.key === parent.key)?.location
       .containerId
+    const own = asking
     const result = await createCloudFolder({
-      client: serverClient(options.serverId()),
+      client: clientOf(options.serverId()),
       workspaceId,
       parentId: parent.folderId,
       name
     })
     if (!result.ok) return result
     const { id, parentId } = result.folder
-    listings.value = {
-      ...listings.value,
-      [parent.key]: {
-        state: 'ready',
-        folders: [...foldersOf(parent.key), { id, parentId, name: result.folder.name }]
-      }
-    }
+    const made = { id, parentId, name: result.folder.name }
     options.created()
-    return { ok: true, place: { key: parent.key, folderId: id } }
+    const place = { key: parent.key, folderId: id }
+    // A dialog asked again meanwhile is another asking, which the folder is not part of.
+    if (own !== asking) return { ok: true, place }
+    if (listings.value[parent.key]?.state === 'ready') {
+      listings.value = {
+        ...listings.value,
+        [parent.key]: { state: 'ready', folders: [...foldersOf(parent.key), made] }
+      }
+    } else {
+      // Still being read, or not read: the listing that arrives takes it in.
+      madeEarly.set(parent.key, [...(madeEarly.get(parent.key) ?? []), made])
+    }
+    return { ok: true, place }
   }
 
   async function confirm() {
@@ -365,7 +399,7 @@ export function useCloudDocumentMove(options: {
     if (isBlockedLocation(place, blocked.value, foldersOf(place.key))) return
     state.value = { kind: 'moving' }
     const from = options.workspace()
-    const client = serverClient(options.serverId())
+    const client = clientOf(options.serverId())
     const result =
       request.kind === 'folder'
         ? await moveCloudFolder({
@@ -387,7 +421,7 @@ export function useCloudDocumentMove(options: {
       state.value = { kind: 'error', failure: result.failure }
       return
     }
-    state.value = { kind: 'ready' }
+    // The dialog keeps drawing the move as it closes; the next asking starts it ready.
     open.value = false
     options.moved({
       ids:

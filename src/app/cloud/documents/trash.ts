@@ -68,7 +68,7 @@ export function useCloudTrashMany(options: {
     )
     if (outcome.done.length > 0) options.trashed({ ids: outcome.done.map((subject) => subject.id) })
     if (outcome.failed.length === 0) {
-      state.value = { kind: 'ready' }
+      // The dialog keeps drawing the run as it closes; the next request starts it ready.
       open.value = false
       return
     }
