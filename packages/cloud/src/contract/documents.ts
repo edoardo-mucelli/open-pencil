@@ -248,9 +248,9 @@ export const CLOUD_COVER_SIZE = { width: 1920, height: 960 } as const
 export const CLOUD_COVER_MAX_BYTES = 8 * 1024 * 1024
 
 /**
- * What an editor may change about a document besides its file: its description, its license, and
- * the works it credits, each left as it is when the request leaves it out, and cleared with null
- * or an empty list.
+ * What an editor may change about a document besides its file: its name, its description, its
+ * license, and the works it credits, each left as it is when the request leaves it out, and
+ * cleared with null or an empty list (a name is never cleared).
  */
 export const updateDocumentSchema = v.object({
   /** A new name, which takes no new revision. */

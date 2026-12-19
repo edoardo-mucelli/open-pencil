@@ -138,7 +138,7 @@ describe('personal access tokens', () => {
         })
       )
     ).toMatchObject({ status: 401 })
-    // Folders are a session's too: an app neither reads nor changes them, which moves many documents at once.
+    // Folders are a session's too: an app neither reads nor changes them.
     const workspaceId = crypto.randomUUID()
     const folderId = crypto.randomUUID()
     for (const call of [
