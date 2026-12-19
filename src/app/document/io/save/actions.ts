@@ -23,6 +23,8 @@ type SaveActionsOptions = Omit<DocumentSourceAccess, 'getSavedVersion'> & {
   buildCover?: (draw: StorageCoverDrawer) => Uint8Array | null
   /** Whether the name changed since the stored document was opened, so syncing sends it. */
   renamed?: () => boolean
+  /** A save that sent `name` for the stored document `documentId` was kept on this device. */
+  nameSent?: (documentId: string, name: string) => void
   onWriteSuccess?: (version: number) => void | Promise<void>
   onDownloadSuccess?: (version: number) => void | Promise<void>
 }
@@ -48,6 +50,7 @@ export function createSaveActions({
   startWatchingFile,
   buildCover,
   renamed,
+  nameSent,
   onWriteSuccess,
   onDownloadSuccess
 }: SaveActionsOptions) {
@@ -62,6 +65,7 @@ export function createSaveActions({
     setLastWriteTime,
     buildCover,
     renamed,
+    nameSent,
     onFileReplaced: startWatchingFile,
     onWriteSuccess
   })

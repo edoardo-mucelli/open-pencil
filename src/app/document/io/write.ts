@@ -31,6 +31,8 @@ type DocumentWriterOptions = {
    * this, every save to storage sends the name.
    */
   renamed?: () => boolean
+  /** A save that sent `name` for the stored document `documentId` was kept on this device. */
+  nameSent?: (documentId: string, name: string) => void
   /** A desktop save replaced the file, which a watcher on the old one may no longer see. */
   onFileReplaced?: () => void
   onWriteSuccess?: (version: number) => void | Promise<void>
@@ -112,6 +114,7 @@ export function createDocumentWriter({
   setLastWriteTime,
   buildCover,
   renamed,
+  nameSent,
   onFileReplaced,
   onWriteSuccess
 }: DocumentWriterOptions) {
@@ -149,6 +152,7 @@ export function createDocumentWriter({
           coverBytes,
           renamed: nameChanged
         })
+        if (nameChanged) nameSent?.(storage.documentId, name)
         return await finishWrite(version)
       }
       if (keeper) {

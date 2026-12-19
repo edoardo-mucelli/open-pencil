@@ -10,7 +10,8 @@ import {
   organizeFailureOf,
   renameCloudDocument,
   renameCloudFolder,
-  trashCloudFolder
+  trashCloudFolder,
+  useCloudOrganize
 } from '@/app/cloud/documents/organize'
 import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/storage/local-store'
 import { resetLocalCanvasStoreForTests } from '@/app/storage/local-store/store'
@@ -45,6 +46,48 @@ describe('why a rename, a new folder, or a folder’s Trash failed', () => {
     expect(Object.keys(ORGANIZE_FAILURE_MESSAGES).toSorted()).toEqual(
       ['forbidden', 'name-taken', 'not-trashable', 'too-long', 'unavailable'].toSorted()
     )
+  })
+})
+
+describe('the dialogs that organize a workspace', () => {
+  function dialogs() {
+    return useCloudOrganize({
+      serverId: () => 'official',
+      workspace: () => location,
+      changed: () => undefined,
+      trashed: () => undefined,
+      client: () => ({
+        updateDocument: async () => undefined,
+        createFolder: async (_workspaceId, name, parentId) => serverFolder(name, parentId),
+        renameFolder: async (_folderId, name) => serverFolder(name),
+        trashFolder: async () => 2
+      })
+    })
+  }
+
+  test('the name dialog keeps the state it showed as it closes, and the next request starts ready', async () => {
+    const organize = dialogs()
+    organize.requestName({ kind: 'folder', id: 'archive', name: 'Archive' })
+    await organize.confirmName('Old work')
+
+    expect(organize.nameOpen.value).toBe(false)
+    // Drawn as working while it animates out, not as a form that can be sent again.
+    expect(organize.nameState.value).toEqual({ kind: 'working' })
+
+    organize.requestName({ kind: 'new-folder', parent: null })
+    expect(organize.nameState.value).toEqual({ kind: 'ready' })
+  })
+
+  test('the Trash dialog keeps the state it showed as it closes, and the next request starts ready', async () => {
+    const organize = dialogs()
+    organize.requestTrash({ id: 'archive', name: 'Archive', count: 2 })
+    await organize.confirmTrash()
+
+    expect(organize.trashOpen.value).toBe(false)
+    expect(organize.trashState.value).toEqual({ kind: 'working' })
+
+    organize.requestTrash({ id: 'product', name: 'Product', count: 1 })
+    expect(organize.trashState.value).toEqual({ kind: 'ready' })
   })
 })
 
@@ -130,8 +173,8 @@ describe('making, renaming, and trashing in a workspace', () => {
     const stop = onStorageWorkspaceEvent((event) => events.push(event.containerId))
     const result = await renameCloudDocument({
       client: {
-        renameDocument: async (id, name) => {
-          asked.push([id, name])
+        updateDocument: async (id, input) => {
+          asked.push([id, input.name ?? ''])
         }
       },
       documentId: 'summary',
@@ -151,7 +194,7 @@ describe('making, renaming, and trashing in a workspace', () => {
     await keep('summary', 'Summary')
     const result = await renameCloudDocument({
       client: {
-        renameDocument: async () => {
+        updateDocument: async () => {
           throw refusal(403, 'forbidden')
         }
       },

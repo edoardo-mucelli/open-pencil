@@ -190,6 +190,45 @@ describe('storage revisions', () => {
     expect(provider.renames).toEqual([false, true])
   })
 
+  test('keeps asking for a rename until an upload sends it, whatever later saves say', async () => {
+    await save('canvas-1', [1])
+    await persistStorageCanvasLocally({
+      ...location,
+      canvasId: 'canvas-1',
+      name: 'Checkout',
+      figBytes: new Uint8Array([1, 2]),
+      renamed: true
+    })
+    // Renamed back to the name it opened with, or the document reopened: this save is no rename.
+    await persistStorageCanvasLocally({
+      ...location,
+      canvasId: 'canvas-1',
+      name: 'Checkout',
+      figBytes: new Uint8Array([1, 2, 3]),
+      renamed: false
+    })
+    await drain()
+
+    expect(provider.renames).toEqual([false, true])
+    expect(provider.documents.get('canvas-1')?.name).toBe('Checkout')
+  })
+
+  test('stops asking for a rename once an upload has sent it', async () => {
+    await save('canvas-1', [1])
+    await persistStorageCanvasLocally({
+      ...location,
+      canvasId: 'canvas-1',
+      name: 'Checkout',
+      figBytes: new Uint8Array([1, 2]),
+      renamed: true
+    })
+    await drain()
+    expect((await store.getMeta('canvas-1'))?.renamed).toBe(false)
+
+    await save('canvas-1', [1, 2, 3], 'Checkout')
+    expect(provider.renames).toEqual([false, true, false])
+  })
+
   test('keeps both versions and waits for a choice when someone else saved first', async () => {
     await save('canvas-1', [1])
     provider.saveElsewhere('canvas-1', new Uint8Array([9]))

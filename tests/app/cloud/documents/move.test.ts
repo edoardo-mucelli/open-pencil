@@ -14,33 +14,11 @@ import {
 } from '@/app/cloud/documents/move'
 import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/storage/local-store'
 import { resetLocalCanvasStoreForTests } from '@/app/storage/local-store/store'
-import { saveDestinationKey, type SaveDestination } from '@/app/storage/save-to/model'
+import type { SaveDestination } from '@/app/storage/save-to/model'
 import { onStorageWorkspaceEvent } from '@/app/storage/workspace/events'
+import { closeTab, createTab } from '@/app/tabs'
 
-const PROVIDER = 'openpencil-cloud'
-const SERVER = 'official'
-
-/** A folder the server stores, its ID being its name in lower case. */
-function serverFolder(name: string, parentId: string | null = null): DocumentFolder {
-  return { id: name.toLowerCase(), parentId, name, createdAt: '', updatedAt: '' }
-}
-
-function workspace(
-  id: string,
-  role: SaveDestination['role'],
-  extra: Partial<SaveDestination> = {}
-): SaveDestination {
-  const location = { providerId: PROVIDER, profileId: SERVER, containerId: id }
-  return {
-    key: saveDestinationKey(location),
-    location,
-    label: id,
-    kind: 'workspace',
-    place: { id: SERVER, label: 'cloud.example.com' },
-    role,
-    ...extra
-  }
-}
+import { PROVIDER, SERVER, serverFolder, workspace } from '#tests/helpers/cloud/move'
 
 describe('where a Cloud document may move to', () => {
   test('lists the workspaces where the person edits or administers, the document’s own too', () => {
@@ -160,6 +138,36 @@ describe('moving Cloud documents', () => {
     expect(events).toEqual(['source', 'design'])
   })
 
+  test('a tab open on it saves to the new workspace, and no other tab is touched', async () => {
+    await keep('poster')
+    const stored = (documentId: string, containerId = 'source') => ({
+      ...from,
+      containerId,
+      documentId
+    })
+    const open = createTab()
+    const other = createTab()
+    const elsewhere = createTab()
+    open.store.setStorageDocumentSource(stored('poster'), 'Poster')
+    other.store.setStorageDocumentSource(stored('roadmap'), 'Roadmap')
+    // The same ID in a workspace that is not the one it left is another document.
+    elsewhere.store.setStorageDocumentSource(stored('poster', 'brand'), 'Poster')
+    try {
+      await moveCloudDocuments({
+        client: { moveDocument: async () => movedSummary, moveDocuments: async () => [] },
+        documentIds: ['poster'],
+        from,
+        to,
+        folderId: null
+      })
+      expect(open.store.getStorageBinding()).toEqual(stored('poster', 'design'))
+      expect(other.store.getStorageBinding()).toEqual(stored('roadmap'))
+      expect(elsewhere.store.getStorageBinding()).toEqual(stored('poster', 'brand'))
+    } finally {
+      for (const tab of [open, other, elsewhere]) await closeTab(tab.id, 'discard')
+    }
+  })
+
   test('into another folder of its own workspace only its folder changes', async () => {
     await keep('poster')
     const events: string[] = []
@@ -199,14 +207,14 @@ describe('moving Cloud documents', () => {
     await keep('a', 'A')
     await keep('b', 'B')
     await keep('c', 'C')
-    const asked: [string, string[], string, string | null][] = []
+    const asked: unknown[] = []
     const result = await moveCloudDocuments({
       client: {
         moveDocument: async () => {
           throw new Error('several documents are one batch')
         },
-        moveDocuments: async (fromWorkspaceId, documentIds, workspaceId, folderId) => {
-          asked.push([fromWorkspaceId, documentIds, workspaceId, folderId])
+        moveDocuments: async (input) => {
+          asked.push(input)
           return []
         }
       },
@@ -216,7 +224,9 @@ describe('moving Cloud documents', () => {
       folderId: 'archive'
     })
     expect(result).toEqual({ ok: true })
-    expect(asked).toEqual([['source', ['a', 'b'], 'design', 'archive']])
+    expect(asked).toEqual([
+      { from: 'source', documentIds: ['a', 'b'], to: 'design', folderId: 'archive' }
+    ])
     expect((await store.getMeta('a'))?.containerId).toBe('design')
     expect((await store.getMeta('b'))?.containerId).toBe('design')
     expect((await store.getMeta('c'))?.containerId).toBe('source')

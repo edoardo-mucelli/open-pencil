@@ -70,9 +70,13 @@ export function createDocumentSourceActions({
 }: DocumentSourceOptions) {
   const changes = createDocumentChanges(editor)
   /**
-   * The name a stored document had when this tab opened or created it. Saves send the name only
-   * once it differs, as after a rename here or one a peer made in the room, so a name an older
-   * copy holds never replaces a rename made elsewhere. Any other stored document sends its name.
+   * The name the server has for a stored document, as far as this tab knows: the name it had when
+   * the tab opened or created it, then the last one a save sent. Saves send the name only once it
+   * differs, as after a rename here or one a peer made in the room, so a name an older copy holds
+   * never replaces a rename made elsewhere, and renaming back to the opening name after an upload
+   * still sends it. A rename that has not been uploaded yet stays asked for by the copy on this
+   * device (`LocalCanvasMeta.renamed`), whatever later saves say. Any other stored document sends
+   * its name.
    */
   let storedName: { documentId: string; name: string } | null = null
 
@@ -80,6 +84,11 @@ export function createDocumentSourceActions({
     const binding = getStorageBinding()
     if (!binding || storedName?.documentId !== binding.documentId) return true
     return storedName.name !== state.documentName
+  }
+
+  /** A save kept on this device asked the server for `name`, which is its name from now on. */
+  function nameSent(documentId: string, name: string) {
+    storedName = { documentId, name }
   }
 
   /** Takes `name` as the stored document's own, unless this tab already holds it under a name. */
@@ -176,6 +185,7 @@ export function createDocumentSourceActions({
       return renderer ? draw(editor.graph, renderer, state.currentPageId) : null
     },
     renamed: nameChanged,
+    nameSent,
     startWatchingFile: () => {
       void startWatchingFile()
     },
@@ -261,6 +271,16 @@ export function createDocumentSourceActions({
     state.autosaveEnabled = true
     markDocumentOpened()
     void recovery.markProtectedVersion(changes.revision())
+  }
+
+  /**
+   * Points the open stored document `documentId` at the workspace `to` it was moved to, so its next
+   * save goes there and not back to the workspace it left. Any other document is left alone.
+   */
+  function followStorageMove(documentId: string, to: StorageLocation) {
+    const binding = getStorageBinding()
+    if (binding?.documentId !== documentId) return
+    setStorageBinding({ ...binding, ...storageLocationOf(to) })
   }
 
   /**
@@ -401,6 +421,7 @@ export function createDocumentSourceActions({
     onAutosaveFailed: autosaveFailed.on,
     setDocumentSource,
     setStorageDocumentSource,
+    followStorageMove,
     setPlannedFilePath,
     saveFigFileToPath,
     saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) =>

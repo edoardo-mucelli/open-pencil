@@ -49,7 +49,7 @@ type Outcome<T = object> = ({ ok: true } & T) | { ok: false; failure: OrganizeFa
 
 /** Renames a Cloud document. A name is only its name: it never moves the document to a folder. */
 export async function renameCloudDocument(input: {
-  client: Pick<CloudAPIClient, 'renameDocument'> | null
+  client: Pick<CloudAPIClient, 'updateDocument'> | null
   documentId: string
   location: StorageLocation
   name: string
@@ -57,7 +57,7 @@ export async function renameCloudDocument(input: {
   const { client, documentId, location, name } = input
   if (!client) return { ok: false, failure: 'unavailable' }
   try {
-    await client.renameDocument(documentId, name)
+    await client.updateDocument(documentId, { name })
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }
@@ -98,7 +98,7 @@ export async function renameCloudFolder(input: {
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
   }
-  emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
+  emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'organized' })
   return { ok: true }
 }
 
@@ -112,7 +112,7 @@ export async function trashCloudFolder(input: {
   if (!client || !location.containerId) return { ok: false, failure: 'unavailable' }
   try {
     const count = await client.trashFolder(folderId)
-    emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'changed' })
+    emitStorageWorkspaceEvent({ ...storageLocationOf(location), kind: 'organized' })
     return { ok: true, count }
   } catch (error) {
     return { ok: false, failure: organizeFailureOf(error) }
@@ -133,6 +133,12 @@ export function nameRequestValue(request: NameRequest): string {
   return request.kind === 'new-folder' ? '' : request.name
 }
 
+/** What the rename, new folder and Trash dialogs ask of a server. */
+type OrganizeClient = Pick<
+  CloudAPIClient,
+  'updateDocument' | 'createFolder' | 'renameFolder' | 'trashFolder'
+>
+
 /**
  * Renaming documents and folders of a workspace, making folders, and moving a folder to Trash:
  * what each dialog was asked about and how the work stands. Each is one call to the server.
@@ -144,7 +150,10 @@ export function useCloudOrganize(options: {
   workspace: () => StorageLocation
   changed: () => void
   trashed: (result: { count: number }) => void
+  /** The signed-in client of the server; its own unless a test stands in. */
+  client?: (serverId: string) => OrganizeClient | null
 }) {
+  const clientOf = options.client ?? serverClient
   const nameOpen = ref(false)
   /** What the name dialog asks about, kept while it animates closed. */
   const nameTarget = shallowRef<NameRequest | null>(null)
@@ -182,7 +191,7 @@ export function useCloudOrganize(options: {
   }
 
   async function runName(request: NameRequest, name: string): Promise<Outcome> {
-    const client = serverClient(options.serverId())
+    const client = clientOf(options.serverId())
     const location = options.workspace()
     if (request.kind === 'document') {
       return renameCloudDocument({ client, documentId: request.id, location, name })
@@ -213,7 +222,7 @@ export function useCloudOrganize(options: {
       nameState.value = { kind: 'error', failure: result.failure }
       return
     }
-    nameState.value = { kind: 'ready' }
+    // The dialog keeps drawing the change as it closes; the next request starts it ready.
     nameOpen.value = false
     options.changed()
   }
@@ -223,7 +232,7 @@ export function useCloudOrganize(options: {
     if (!folder || trashState.value.kind === 'working') return
     trashState.value = { kind: 'working' }
     const result = await trashCloudFolder({
-      client: serverClient(options.serverId()),
+      client: clientOf(options.serverId()),
       location: options.workspace(),
       folderId: folder.id
     })
@@ -231,7 +240,6 @@ export function useCloudOrganize(options: {
       trashState.value = { kind: 'error', failure: result.failure }
       return
     }
-    trashState.value = { kind: 'ready' }
     trashOpen.value = false
     options.changed()
     options.trashed({ count: result.count })

@@ -101,6 +101,8 @@ export function createEditorStoreModules(
     discardRecovery: documentIO.discardRecovery,
     setDocumentSource: documentIO.setDocumentSource,
     setStorageDocumentSource: documentIO.setStorageDocumentSource,
+    /** Points the open stored document at the workspace it was moved to. */
+    followStorageMove: documentIO.followStorageMove,
     setKeptDocumentSource: documentIO.setKeptDocumentSource,
     setPlannedFilePath: documentIO.setPlannedFilePath,
     saveFigFileToPath: documentIO.saveFigFileToPath,

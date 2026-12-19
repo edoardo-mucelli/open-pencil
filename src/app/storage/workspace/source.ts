@@ -42,7 +42,10 @@ export function activeStorageLocation(): StorageLocation {
 
 /**
  * Lists one storage location for home: the provider's documents merged with this device's
- * copies, so unsent work shows while the provider is unreachable or not configured.
+ * copies, so unsent work shows while the provider is unreachable or not configured. What only the
+ * provider knows, such as the folder a document is in, comes with its listing: while the provider
+ * is out of reach the list is flat, with every copy at the top, since this device does not record
+ * folders.
  */
 export function createStorageWorkspaceSource(
   onSnapshot: (snapshot: StorageWorkspaceSnapshot) => void,
