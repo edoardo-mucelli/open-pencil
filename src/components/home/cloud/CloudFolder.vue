@@ -24,6 +24,7 @@ import iconButtonTheme from '@/theme/button/icon-button'
 
 import CloudDocumentList from './CloudDocumentList.vue'
 import type { CloudDocumentRow } from './types'
+import { cloudFolder } from './ui'
 
 const iconButton = tv(iconButtonTheme)
 
@@ -65,6 +66,7 @@ const emit = defineEmits<{
 }>()
 
 const t = useMessages('cloud/editor')
+const ui = cloudFolder()
 const menuUI = computed(() => {
   const ui = useMenuUI({ content: 'min-w-44', item: 'justify-start gap-2' })
   return { ...ui, destructive: useMenuUI({ item: 'justify-start gap-2 text-error' }).item }
@@ -94,12 +96,10 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
   >
     <template #label>
       <AppContextMenuRoot :disabled="!canOrganize">
-        <AppContextMenuTrigger as="span" class="flex min-w-0 items-center gap-2">
+        <AppContextMenuTrigger as="span" :class="ui.label()">
           <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-          <span class="truncate">{{ folder.name }}</span>
-          <span v-if="countLabel" class="shrink-0 text-xs font-normal text-muted">{{
-            countLabel
-          }}</span>
+          <span :class="ui.name()">{{ folder.name }}</span>
+          <span v-if="countLabel" :class="ui.count()">{{ countLabel }}</span>
         </AppContextMenuTrigger>
         <ContextMenuPortal v-if="canOrganize">
           <ContextMenuContent :class="menuUI.content">
@@ -130,13 +130,7 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
         <DropdownMenuTrigger
           :aria-label="t.homeFolderActions({ name: folder.name })"
           data-test-id="home-folder-actions"
-          :class="
-            iconButton({
-              size: 'xs',
-              class:
-                'opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none'
-            })
-          "
+          :class="iconButton({ size: 'xs', class: ui.menuTrigger() })"
         >
           <icon-lucide-ellipsis class="size-3.5" />
         </DropdownMenuTrigger>

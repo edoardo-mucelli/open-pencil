@@ -37,12 +37,12 @@ const destinations = [
 ]
 
 const designFolders: FolderRow[] = [
-  { id: 'f-prodotto', parentId: null, name: 'Prodotto' },
-  { id: 'f-archivio', parentId: 'f-prodotto', name: 'Archivio' },
-  { id: 'f-2025', parentId: 'f-archivio', name: '2025' },
-  { id: 'f-sprint', parentId: 'f-prodotto', name: 'Sprint 12' },
-  { id: 'f-doop', parentId: null, name: 'Doop' },
-  { id: 'f-flash', parentId: 'f-doop', name: 'Flashcards desktop' }
+  { id: 'f-product', parentId: null, name: 'Product' },
+  { id: 'f-archive', parentId: 'f-product', name: 'Archive' },
+  { id: 'f-2025', parentId: 'f-archive', name: '2025' },
+  { id: 'f-sprint', parentId: 'f-product', name: 'Sprint 12' },
+  { id: 'f-app', parentId: null, name: 'Mobile app' },
+  { id: 'f-onboarding', parentId: 'f-app', name: 'Onboarding' }
 ]
 const listings: Record<string, FolderListing> = {
   'official/design': { state: 'ready', folders: designFolders },
@@ -52,8 +52,8 @@ const listings: Record<string, FolderListing> = {
   },
   'official/brand': { state: 'ready', folders: [] }
 }
-/** The document is in Prodotto / Archivio, which opens to show it. */
-const current: MoveLocation = { key: 'official/design', folderId: 'f-archivio' }
+/** The document is in Product / Archive, which opens to show it. */
+const current: MoveLocation = { key: 'official/design', folderId: 'f-archive' }
 
 /**
  * What the server does when a folder is made: a name a sibling has is refused, whatever its case,
@@ -133,7 +133,7 @@ export const CurrentLocation: Story = {
     const body = within(dialog())
     await waitFor(() => expect(body.getByText('Current location')).toBeVisible())
     await expect(body.getByRole('button', { name: 'Move here' })).toBeDisabled()
-    await expect(body.getByRole('treeitem', { name: /Archivio/ })).toHaveAttribute(
+    await expect(body.getByRole('treeitem', { name: /Archive/ })).toHaveAttribute(
       'aria-selected',
       'false'
     )
@@ -157,7 +157,7 @@ export const Collapsed: Story = {
 export const PickFolder: Story = {
   play: async () => {
     const body = within(dialog())
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
+    await userEvent.click(await body.findByRole('treeitem', { name: /Mobile app/ }))
     await expect(body.getByRole('button', { name: 'Move here' })).toBeEnabled()
   }
 }
@@ -171,7 +171,7 @@ export const SearchResults: Story = {
       '2025'
     )
     await waitFor(() =>
-      expect(body.queryByRole('treeitem', { name: /Doop/ })).not.toBeInTheDocument()
+      expect(body.queryByRole('treeitem', { name: /Mobile app/ })).not.toBeInTheDocument()
     )
     await expect(body.getByRole('treeitem', { name: /Design team/ })).toBeVisible()
     await expect(body.getByRole('treeitem', { name: /2025/ })).toBeVisible()
@@ -190,7 +190,7 @@ export const NoSearchResults: Story = {
 export const NewFolder: Story = {
   play: async () => {
     const body = within(dialog())
-    await userEvent.type(await openNewFolder(/Doop/), 'Research{Enter}')
+    await userEvent.type(await openNewFolder(/Mobile app/), 'Research{Enter}')
     await waitFor(async () =>
       expect(await body.findByRole('treeitem', { name: /Research/ })).toHaveAttribute(
         'aria-selected',
@@ -204,15 +204,18 @@ export const NewFolder: Story = {
 /** A blank name is refused where it is typed. */
 export const NewFolderBlank: Story = {
   play: async () => {
-    await userEvent.type(await openNewFolder(/Doop/), '{Enter}')
-    await expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Enter a name.')
+    const input = await openNewFolder(/Mobile app/)
+    await userEvent.type(input, '{Enter}')
+    await expect(await within(dialog()).findByText('Enter a name.')).toBeVisible()
+    await expect(input).toHaveAccessibleDescription('Enter a name.')
+    await expect(input).toBeInvalid()
   }
 }
 
 /** A slash in a name is only a character, so it makes a folder like any other. */
 export const NewFolderWithSlash: Story = {
   play: async () => {
-    await userEvent.type(await openNewFolder(/Doop/), 'Q1/Q2{Enter}')
+    await userEvent.type(await openNewFolder(/Mobile app/), 'Q1/Q2{Enter}')
     await expect(await within(dialog()).findByRole('treeitem', { name: /Q1\/Q2/ })).toBeVisible()
   }
 }
@@ -221,21 +224,24 @@ export const NewFolderWithSlash: Story = {
 export const NewFolderNameTaken: Story = {
   play: async () => {
     const body = within(dialog())
-    const input = await openNewFolder(/Prodotto/)
-    await userEvent.type(input, 'archivio{Enter}')
-    await expect(await body.findByRole('alert')).toHaveTextContent(
+    const input = await openNewFolder(/Product/)
+    await userEvent.type(input, 'archive{Enter}')
+    await expect(
+      await body.findByText('A folder with that name is already here. Use another name.')
+    ).toBeVisible()
+    await expect(input).toHaveAccessibleDescription(
       'A folder with that name is already here. Use another name.'
     )
-    await expect(input).toHaveValue('archivio')
+    await expect(input).toHaveValue('archive')
     await userEvent.type(input, ' 2{Enter}')
-    await expect(await body.findByRole('treeitem', { name: /archivio 2/ })).toBeVisible()
+    await expect(await body.findByRole('treeitem', { name: /archive 2/ })).toBeVisible()
   }
 }
 
 /** Escape leaves the new folder's name, not the dialog. */
 export const NewFolderCancelled: Story = {
   play: async () => {
-    await userEvent.type(await openNewFolder(/Doop/), '{Escape}')
+    await userEvent.type(await openNewFolder(/Mobile app/), '{Escape}')
     await expect(
       within(dialog()).queryByRole('textbox', { name: 'Folder name' })
     ).not.toBeInTheDocument()
@@ -304,12 +310,12 @@ export const ManyNotMovable: Story = {
 }
 
 const folderMoveArgs = {
-  heading: 'Move the folder “Archivio”',
+  heading: 'Move the folder “Archive”',
   description:
     'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
   failedHeading: 'Couldn’t move the folder',
-  current: { key: 'official/design', folderId: 'f-prodotto' },
-  blocked: { key: 'official/design', folderId: 'f-archivio' }
+  current: { key: 'official/design', folderId: 'f-product' },
+  blocked: { key: 'official/design', folderId: 'f-archive' }
 } satisfies Partial<Args>
 
 /**
@@ -320,14 +326,14 @@ export const MoveFolder: Story = {
   args: folderMoveArgs,
   play: async () => {
     const body = within(dialog())
-    const archive = await body.findByRole('treeitem', { name: /Archivio/ })
+    const archive = await body.findByRole('treeitem', { name: /Archive/ })
     await expect(archive).toHaveTextContent('Not available')
-    await expect(body.getByRole('treeitem', { name: /Prodotto/ })).toHaveTextContent(
+    await expect(body.getByRole('treeitem', { name: /Product/ })).toHaveTextContent(
       'Current location'
     )
     await userEvent.click(archive)
     await expect(body.getByRole('button', { name: 'Move here' })).toBeDisabled()
-    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
+    await userEvent.click(await body.findByRole('treeitem', { name: /Mobile app/ }))
     await expect(body.getByRole('button', { name: 'Move here' })).toBeEnabled()
   }
 }
@@ -337,7 +343,7 @@ export const MoveFolderNameTaken: Story = {
   args: {
     ...folderMoveArgs,
     state: { kind: 'error', failure: 'name-taken' },
-    selection: { key: 'official/design', folderId: 'f-doop' }
+    selection: { key: 'official/design', folderId: 'f-app' }
   },
   play: async () => {
     await expect(

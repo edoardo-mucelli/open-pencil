@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { tv } from 'tailwind-variants'
-import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { isBlankName } from '@/app/home/folders'
+import AppFormField from '@/components/ui/input/AppFormField.vue'
 import AppInput from '@/components/ui/input/AppInput.vue'
-import moveTreeTheme from '@/theme/home/move-tree'
 
-const moveTree = tv(moveTreeTheme)
+import { cloudMoveTree } from './ui'
 
 /**
  * The row where a new folder is named inside the one picked: Enter makes it, Escape leaves it. A
@@ -25,11 +24,10 @@ const { error = null, pending = false } = defineProps<{
 const emit = defineEmits<{ create: [name: string]; edit: []; cancel: [] }>()
 
 const t = useMessages('cloud/editor')
-const ui = moveTree()
+const ui = cloudMoveTree()
 const input = useTemplateRef<{ focus: () => void }>('input')
 const name = ref('')
 const attempted = ref(false)
-const errorID = useId()
 const message = computed(() => {
   if (error) return error
   return isBlankName(name.value) && attempted.value ? t.value.nameRequired : null
@@ -57,24 +55,27 @@ function submit() {
 
 <template>
   <div :class="ui.draft()">
-    <div :class="ui.draftRow()">
-      <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-      <AppInput
-        ref="input"
-        v-model="name"
-        size="xs"
-        :aria-label="t.moveFolderName"
-        :placeholder="t.moveFolderName"
-        :disabled="pending"
-        :state="message ? 'invalid' : 'idle'"
-        :aria-invalid="message ? true : undefined"
-        :aria-describedby="message ? errorID : undefined"
-        data-test-id="move-new-folder-input"
-        class="min-w-0 flex-1"
-        @keydown.enter.prevent="submit"
-        @keydown.esc.prevent.stop="emit('cancel')"
-      />
-    </div>
-    <p v-if="message" :id="errorID" role="alert" :class="ui.draftError()">{{ message }}</p>
+    <AppFormField :label="t.moveFolderName" label-hidden :error="message">
+      <template #default="{ id, invalid, describedBy }">
+        <div :class="ui.draftRow()">
+          <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+          <AppInput
+            :id="id"
+            ref="input"
+            v-model="name"
+            size="xs"
+            :placeholder="t.moveFolderName"
+            :disabled="pending"
+            :state="invalid ? 'invalid' : 'idle'"
+            :aria-invalid="invalid || undefined"
+            :aria-describedby="describedBy"
+            data-test-id="move-new-folder-input"
+            class="min-w-0 flex-1"
+            @keydown.enter.prevent="submit"
+            @keydown.esc.prevent.stop="emit('cancel')"
+          />
+        </div>
+      </template>
+    </AppFormField>
   </div>
 </template>
