@@ -53,7 +53,8 @@ export interface CollabRoomOptions {
   /**
    * The editor already shows the room's document, as a stored document opened before its room
    * was: it counts as having the document until the room says it holds another, and what it
-   * takes from the room is no edit of its own, since the room says what is unsaved.
+   * takes from the room is no edit of its own, since the room says what is unsaved. It keeps its
+   * own name over the one the room holds when it opens, and shows only renames made after.
    */
   holdsDocument?: boolean
   /** Where the room keeps its images instead of in its document, as a Cloud room does. */
@@ -193,6 +194,12 @@ export function openCollabRoom({
   let suppressGraphSync = false
   /** Whether an editor that holds a stored document has given way to the room's copy of it. */
   let followsRoom = false
+  /**
+   * The name the room held when an editor of a stored document began following it. The editor
+   * keeps the name its storage gave it over that copy, which can be older, as after a rename made
+   * outside the room; a name the room takes later is a rename, which the editor shows.
+   */
+  let staleRoomName: string | undefined
   let disposed = false
 
   const sync = createYjsGraphSync({
@@ -215,6 +222,7 @@ export function openCollabRoom({
     // The room's document is what a stored document's editor shows once the room holds it.
     if (holdsDocument && hasDocument && rootId !== undefined && !followsRoom) {
       followsRoom = true
+      staleRoomName = readRoomName(meta)
       suppressGraphSync = true
       try {
         // What the person drew while the room loaded is theirs; the rest is the file's copy.
@@ -230,7 +238,12 @@ export function openCollabRoom({
       awareness.setLocalStateField('hasFile', hasDocument)
     }
     const name = readRoomName(meta)
-    if (hasDocument && name) editor.setDocumentName(name)
+    if (name !== staleRoomName) staleRoomName = undefined
+    // An editor of a stored document shows the room's names only once it follows the room's copy.
+    const followsNames = !holdsDocument || followsRoom
+    if (hasDocument && followsNames && name && staleRoomName === undefined) {
+      editor.setDocumentName(name)
+    }
     if (had !== hasDocument) changed()
   }
 
@@ -249,8 +262,7 @@ export function openCollabRoom({
     }
   })
   meta.observe(refreshDocument)
-  // A rename reaches the room once the editor shows the room's copy; before that the room's name
-  // wins, as the room's other document data does when the editor starts following it.
+  // A rename reaches the room once the editor shows the room's copy of the document.
   const stopName = editor.onDocumentRenamed((name) => {
     if (disposed || editor.isReadOnly() || !hasDocument) return
     if (readRoot(meta) !== editor.graph.rootId || name === readRoomName(meta)) return

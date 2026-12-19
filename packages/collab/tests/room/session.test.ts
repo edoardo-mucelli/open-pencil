@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { openCollabRoom, type RoomEditor } from '#collab/room/session'
+import { writeRoomName } from '#collab/shared-tree/fields'
 
 import { SceneGraph } from '@open-pencil/scene-graph'
 import { createMemoryRooms } from '@open-pencil/test-support/collab/memory-transport'
@@ -60,6 +61,40 @@ describe('openCollabRoom', () => {
     expect([...sharer.awareness.getStates().keys()]).toEqual([sharer.awareness.clientID])
 
     watcher.dispose()
+    sharer.dispose()
+  })
+
+  test('a stored document keeps its own name over the room’s older one, and shows renames after', async () => {
+    const rooms = createMemoryRooms()
+    // Two copies of one stored document: the same root and page, as two tabs open it.
+    const sameIds = () => {
+      let next = 0
+      return () => `node-${++next}`
+    }
+    const owner = viewer(new SceneGraph(sameIds()))
+    owner.name = 'Shop / Checkout'
+    const sharer = openCollabRoom({ roomId: 'room', editor: owner, joinRoom: rooms.join })
+    sharer.shareDocument()
+    await rooms.settle()
+
+    // Renamed outside the room, as Home renames it on the server, then opened again.
+    const reopened = viewer(new SceneGraph(sameIds()))
+    reopened.name = 'Checkout'
+    const held = openCollabRoom({
+      roomId: 'room',
+      editor: reopened,
+      joinRoom: rooms.join,
+      holdsDocument: true
+    })
+    await rooms.settle()
+    expect(held.hasDocument()).toBe(true)
+    expect(reopened.name).toBe('Checkout')
+
+    writeRoomName(sharer.ydoc.getMap('meta'), 'Payment')
+    await rooms.settle()
+    expect(reopened.name).toBe('Payment')
+
+    held.dispose()
     sharer.dispose()
   })
 })
