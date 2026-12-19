@@ -18,7 +18,10 @@ import {
   checksumsUsedElsewhere,
   DOCUMENT_BATCH,
   documentImageChecksums,
-  readByChecksum
+  INSERT_BATCH,
+  readByChecksum,
+  rehomeImages,
+  revisionsOf
 } from '#cloud/server/documents/move/images'
 import { workspaceRole } from '#cloud/server/documents/repository'
 import { documentSummary, getDocumentSummaryRow } from '#cloud/server/documents/summary'
@@ -34,9 +37,6 @@ import { chunk, isEqual, uniq } from 'es-toolkit'
 import type { Kysely, Transaction } from 'kysely'
 
 type Executor = Kysely<CloudDatabase> | Transaction<CloudDatabase>
-
-/** How many rows one insert carries, well under a statement's limit of parameters. */
-const INSERT_BATCH = 500
 
 /** How many times a move starts over when the documents' images change under its plan. */
 const MOVE_ATTEMPTS = 3
@@ -352,13 +352,6 @@ export function createDocumentMove(
         throw new StalePlanError()
       }
     }
-    /** The revisions of a batch of the moving documents, which no statement names more of. */
-    const revisionsOf = (batch: string[]) =>
-      transaction
-        .selectFrom('documentRevision')
-        .select('documentRevision.id')
-        .where('documentRevision.documentId', 'in', batch)
-    const documentBatches = chunk(documentIds, DOCUMENT_BATCH)
 
     for (const batch of chunk(created, INSERT_BATCH)) {
       await transaction
@@ -366,56 +359,12 @@ export function createDocumentMove(
         .values(batch.map((image) => ({ ...image, workspaceId: targetWorkspaceId })))
         .execute()
     }
-    if (rehomed.length > 0) {
-      // A revision's row names its workspace's image, which cannot be in two workspaces at once,
-      // so the rows leave while the image does and come back under the target.
-      const rehomedChecksums = rehomed.map((image) => image.checksum)
-      const names = []
-      for (const documents of documentBatches) {
-        const read = await readByChecksum(rehomedChecksums, (batch) =>
-          transaction
-            .selectFrom('revisionImage')
-            .select(['revisionId', 'name', 'checksum'])
-            .where('revisionId', 'in', revisionsOf(documents))
-            .where('workspaceId', '=', sourceWorkspaceId)
-            .where('checksum', 'in', batch)
-            .execute()
-        )
-        for (const row of read) names.push(row)
-      }
-      for (const batch of chunk(rehomedChecksums, CHECKSUM_BATCH)) {
-        for (const documents of documentBatches) {
-          await transaction
-            .deleteFrom('revisionImage')
-            .where('revisionId', 'in', revisionsOf(documents))
-            .where('workspaceId', '=', sourceWorkspaceId)
-            .where('checksum', 'in', batch)
-            .execute()
-        }
-        await transaction
-          .deleteFrom('workspaceImage')
-          .where('workspaceId', '=', sourceWorkspaceId)
-          .where('checksum', 'in', batch)
-          .execute()
-      }
-      for (const batch of chunk(rehomed, INSERT_BATCH)) {
-        await transaction
-          .insertInto('workspaceImage')
-          .values(batch.map((image) => ({ ...image, workspaceId: targetWorkspaceId })))
-          .execute()
-      }
-      for (const batch of chunk(names, INSERT_BATCH)) {
-        await transaction
-          .insertInto('revisionImage')
-          .values(batch.map((row) => ({ ...row, workspaceId: targetWorkspaceId })))
-          .execute()
-      }
-    }
-    for (const documents of documentBatches) {
+    await rehomeImages(transaction, { sourceWorkspaceId, targetWorkspaceId, documentIds, rehomed })
+    for (const documents of chunk(documentIds, DOCUMENT_BATCH)) {
       await transaction
         .updateTable('revisionImage')
         .set({ workspaceId: targetWorkspaceId })
-        .where('revisionId', 'in', revisionsOf(documents))
+        .where('revisionId', 'in', revisionsOf(transaction, documents))
         .where('workspaceId', '=', sourceWorkspaceId)
         .execute()
     }

@@ -10,6 +10,77 @@ export const CHECKSUM_BATCH = 1000
 /** How many documents one statement names, well under a statement's limit of parameters. */
 export const DOCUMENT_BATCH = 500
 
+/** How many rows one insert carries, well under a statement's limit of parameters. */
+export const INSERT_BATCH = 500
+
+/** The revisions of a batch of documents, which a statement names no more than `DOCUMENT_BATCH` of. */
+export function revisionsOf(transaction: Transaction<CloudDatabase>, documentIds: string[]) {
+  return transaction
+    .selectFrom('documentRevision')
+    .select('documentRevision.id')
+    .where('documentRevision.documentId', 'in', documentIds)
+}
+
+/**
+ * Moves images only the moving documents use to the target workspace, rows and files as they are:
+ * a revision's row names its workspace's image, which cannot be in two workspaces at once, so the
+ * revisions' rows leave while the image does and come back under the target.
+ */
+export async function rehomeImages(
+  transaction: Transaction<CloudDatabase>,
+  input: {
+    sourceWorkspaceId: string
+    targetWorkspaceId: string
+    documentIds: string[]
+    rehomed: { checksum: string; storageObjectId: string }[]
+  }
+): Promise<void> {
+  const { sourceWorkspaceId, targetWorkspaceId, rehomed } = input
+  if (rehomed.length === 0) return
+  const documentBatches = chunk(input.documentIds, DOCUMENT_BATCH)
+  const checksums = rehomed.map((image) => image.checksum)
+  const names = []
+  for (const documents of documentBatches) {
+    const read = await readByChecksum(checksums, (batch) =>
+      transaction
+        .selectFrom('revisionImage')
+        .select(['revisionId', 'name', 'checksum'])
+        .where('revisionId', 'in', revisionsOf(transaction, documents))
+        .where('workspaceId', '=', sourceWorkspaceId)
+        .where('checksum', 'in', batch)
+        .execute()
+    )
+    for (const row of read) names.push(row)
+  }
+  for (const batch of chunk(checksums, CHECKSUM_BATCH)) {
+    for (const documents of documentBatches) {
+      await transaction
+        .deleteFrom('revisionImage')
+        .where('revisionId', 'in', revisionsOf(transaction, documents))
+        .where('workspaceId', '=', sourceWorkspaceId)
+        .where('checksum', 'in', batch)
+        .execute()
+    }
+    await transaction
+      .deleteFrom('workspaceImage')
+      .where('workspaceId', '=', sourceWorkspaceId)
+      .where('checksum', 'in', batch)
+      .execute()
+  }
+  for (const batch of chunk(rehomed, INSERT_BATCH)) {
+    await transaction
+      .insertInto('workspaceImage')
+      .values(batch.map((image) => ({ ...image, workspaceId: targetWorkspaceId })))
+      .execute()
+  }
+  for (const batch of chunk(names, INSERT_BATCH)) {
+    await transaction
+      .insertInto('revisionImage')
+      .values(batch.map((row) => ({ ...row, workspaceId: targetWorkspaceId })))
+      .execute()
+  }
+}
+
 /** Runs `read` over `checksums` in batches and gathers what it answers. */
 export async function readByChecksum<T>(
   checksums: string[],

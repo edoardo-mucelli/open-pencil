@@ -35,7 +35,7 @@ function classify(node: RootOperationNode): QueryEvent {
  * list of a `not in`, which a statement cannot split into batches.
  */
 function widestList(node: unknown): number {
-  if (Array.isArray(node)) return Math.max(0, ...node.map(widestList))
+  if (Array.isArray(node)) return widestOf(node, 0)
   if (typeof node !== 'object' || node === null) return 0
   if (
     'kind' in node &&
@@ -55,7 +55,14 @@ function widestList(node: unknown): number {
     (node.kind === 'ValueListNode' || node.kind === 'PrimitiveValueListNode')
       ? node.values.length
       : 0
-  return Math.max(own, ...Object.values(node).map(widestList))
+  return widestOf(Object.values(node), own)
+}
+
+/** The widest list in any of `nodes`, or `least` when none is. */
+function widestOf(nodes: readonly unknown[], least: number): number {
+  let widest = least
+  for (const node of nodes) widest = Math.max(widest, widestList(node))
+  return widest
 }
 
 /**
