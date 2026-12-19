@@ -79,5 +79,5 @@
   "renameDocument": "이름 변경…",
   "saveAsPrompt": "다른 이름으로 저장:",
   "browserFileAPINotSupported": "사용 중인 브라우저가 로컬 파일 API를 지원하지 않습니다. 파일이 원래 위치에 저장되지 않고 다운로드됩니다.",
-  "documentSelected": "선택됨"
+  "selectDocument": "{name} 선택"
 }

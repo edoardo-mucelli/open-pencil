@@ -22,7 +22,11 @@ export default {
     actions: 'flex shrink-0 items-center gap-1',
     // Over an icon button: shown on hover, focus, and while open; always on touch screens.
     menuTrigger:
-      'shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100'
+      'shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100',
+    // The selection's checkbox: shown on hover and focus, on every entry once one is selected, on a
+    // checked one, and always on touch screens. The pseudo-element widens what a press reaches.
+    select:
+      'shadow-sm opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-data-selecting:opacity-100 data-[state=checked]:opacity-100 pointer-coarse:opacity-100 after:absolute after:-inset-1.5'
   },
   variants: {
     kind: {
@@ -34,14 +38,16 @@ export default {
       grid: {
         body: 'mt-2 block',
         trailingMetadata: 'hidden sm:hidden',
-        menuTrigger: 'absolute top-2 inset-e-2 bg-panel/90 shadow-sm'
+        menuTrigger: 'absolute top-2 inset-e-2 bg-panel/90 shadow-sm',
+        select: 'absolute top-2 inset-s-2'
       },
       list: {
         surface:
           'flex items-center border-b border-border group-last:border-b-0 hover:bg-hover group-data-selected:bg-panel-selected-muted',
         trigger: 'flex min-h-14 items-center gap-3 px-3 py-2 sm:min-h-0 sm:px-4 sm:py-3',
         metadata: 'sm:hidden',
-        menuTrigger: 'me-2 sm:me-3'
+        menuTrigger: 'me-2 sm:me-3',
+        select: 'relative ms-3 sm:ms-4'
       }
     }
   },

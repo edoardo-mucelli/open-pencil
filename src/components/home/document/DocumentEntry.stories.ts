@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref, type Directive } from 'vue'
 
 import DocumentEntry from './DocumentEntry.vue'
@@ -20,9 +20,12 @@ const meta = {
   view: 'grid' | 'list'
   disabled?: boolean
   selectable?: boolean
+  selecting?: boolean
   selected?: boolean
   previewURL?: string
   menu?: { actions: string; delete: string; rename?: string; move?: string }
+  onSelect?: (extend: boolean) => void
+  onOpen?: () => void
 }>
 
 export default meta
@@ -44,12 +47,16 @@ export const WithRename: Story = {
 }
 
 /**
- * A selected card shows it, and says so to a screen reader in the name of its button, which reads
- * "Selected, Design system", the same in a grid and in a list.
+ * A selected card shows it, in its checked checkbox, which tells a screen reader, and in its
+ * border; its button keeps reading as the name alone. The same in a grid and in a list.
  */
 async function expectSelected({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement)
-  await expect(canvas.getByRole('button', { name: /^Selected,\s*Design system/ })).toBeVisible()
+  const checkbox = canvas.getByRole('checkbox', { name: 'Select Design system' })
+  await expect(checkbox).toBeChecked()
+  await expect(checkbox).toBeVisible()
+  await expect(canvas.getByRole('button', { name: /^Design system/ })).toBeVisible()
+  await expect(canvas.queryByText(/^Selected,/)).toBeNull()
   await expect(canvasElement.querySelector('[data-slot="document-entry"]')).toHaveAttribute(
     'data-selected',
     'true'
@@ -61,13 +68,63 @@ export const SelectedList: Story = {
   play: expectSelected
 }
 
-/** A card that is not selected reads as its name alone. */
+/**
+ * Where other cards are selected, a card that is not shows its empty checkbox too, in a grid and in
+ * a list, so the next card can be picked without hovering it.
+ */
+async function expectCheckboxShown({ canvasElement }: { canvasElement: HTMLElement }) {
+  const checkbox = within(canvasElement).getByRole('checkbox', { name: 'Select Design system' })
+  await expect(checkbox).not.toBeChecked()
+  await expect(checkbox).toBeVisible()
+}
+export const OthersSelected: Story = {
+  args: { selectable: true, selecting: true },
+  play: expectCheckboxShown
+}
+export const OthersSelectedList: Story = {
+  args: { selectable: true, selecting: true, view: 'list' },
+  play: expectCheckboxShown
+}
+
+/**
+ * A card that is not selected reads as its name alone, and keeps its checkbox out of sight until
+ * the keyboard reaches it: the checkbox is the first stop in the card.
+ */
 export const SelectableNotSelected: Story = {
   args: { selectable: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('button', { name: /^Design system/ })).toBeVisible()
     await expect(canvas.queryByText(/^Selected,/)).toBeNull()
+    const checkbox = canvas.getByRole('checkbox', { name: 'Select Design system' })
+    await expect(checkbox).not.toBeChecked()
+    await expect(checkbox).not.toBeVisible()
+    await userEvent.tab()
+    await expect(checkbox).toHaveFocus()
+    await waitFor(() => expect(checkbox).toBeVisible())
+  }
+}
+
+/**
+ * The checkbox selects the card without opening it: a click, or Space, toggles it, and a Shift
+ * click asks for the range from the last card picked.
+ */
+export const CheckboxSelects: Story = {
+  args: { selectable: true, onSelect: fn(), onOpen: fn() },
+  play: async ({ canvasElement, args }) => {
+    const checkbox = within(canvasElement).getByRole('checkbox', { name: 'Select Design system' })
+    const user = userEvent.setup()
+    await user.click(checkbox)
+    await expect(args.onSelect).toHaveBeenLastCalledWith(false)
+    await user.keyboard('{Shift>}')
+    await user.click(checkbox)
+    await user.keyboard('{/Shift}')
+    await expect(args.onSelect).toHaveBeenLastCalledWith(true)
+    checkbox.focus()
+    await user.keyboard(' ')
+    await expect(args.onSelect).toHaveBeenLastCalledWith(false)
+    await expect(args.onSelect).toHaveBeenCalledTimes(3)
+    await expect(args.onOpen).not.toHaveBeenCalled()
   }
 }
 

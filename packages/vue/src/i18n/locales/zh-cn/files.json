@@ -79,5 +79,5 @@
   "renameDocument": "重命名…",
   "saveAsPrompt": "另存为：",
   "browserFileAPINotSupported": "你的浏览器不支持本地文件 API。文件将被下载，而不是保存在原位置。",
-  "documentSelected": "已选择"
+  "selectDocument": "选择 {name}"
 }

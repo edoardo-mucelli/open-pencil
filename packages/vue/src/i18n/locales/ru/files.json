@@ -79,5 +79,5 @@
   "renameDocument": "Переименовать…",
   "saveAsPrompt": "Сохранить как:",
   "browserFileAPINotSupported": "Ваш браузер не поддерживает API локальных файлов. Вместо сохранения на месте файлы будут скачиваться.",
-  "documentSelected": "Выбрано"
+  "selectDocument": "Выбрать {name}"
 }

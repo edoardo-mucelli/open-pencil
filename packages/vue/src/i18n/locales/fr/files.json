@@ -79,5 +79,5 @@
   "renameDocument": "Renommer…",
   "saveAsPrompt": "Enregistrer sous :",
   "browserFileAPINotSupported": "Votre navigateur ne prend pas en charge l’API de fichiers locaux. Les fichiers seront téléchargés au lieu d’être enregistrés sur place.",
-  "documentSelected": "Sélectionné"
+  "selectDocument": "Sélectionner {name}"
 }

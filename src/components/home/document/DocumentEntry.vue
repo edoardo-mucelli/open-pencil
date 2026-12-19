@@ -20,6 +20,7 @@ import AppContextMenuTrigger from '@/components/ui/menu/AppContextMenuTrigger.vu
 import AppDropdownMenuRoot from '@/components/ui/menu/AppDropdownMenuRoot.vue'
 import { useMenuUI } from '@/components/ui/menu/menu'
 import MenuScrollArea from '@/components/ui/menu/MenuScrollArea.vue'
+import AppCheckbox from '@/components/ui/toggle/AppCheckbox.vue'
 import iconButtonTheme from '@/theme/button/icon-button'
 import documentEntryTheme from '@/theme/home/document-entry'
 
@@ -34,6 +35,7 @@ const {
   view = 'grid',
   disabled = false,
   selectable = false,
+  selecting = false,
   selected = false,
   menu,
   class: className
@@ -46,10 +48,13 @@ const {
   view?: 'grid' | 'list'
   disabled?: boolean
   /**
-   * A Ctrl, Cmd, or Shift click selects the entry instead of opening it; a plain click still opens.
+   * The entry has a checkbox that selects it, and a Ctrl, Cmd, or Shift click on the entry selects
+   * it instead of opening it; a plain click still opens.
    */
   selectable?: boolean
-  /** The entry is one of the selected ones, which it shows. */
+  /** Some entry in the view is selected, so every checkbox shows rather than only on hover. */
+  selecting?: boolean
+  /** The entry is one of the selected ones, which its checkbox and its card show. */
   selected?: boolean
   /**
    * Labels of the entry's menu, opened from its ⋯ button or by right-clicking; none without them.
@@ -71,7 +76,7 @@ const emit = defineEmits<{
   delete: []
   move: []
   rename: []
-  /** The entry was clicked to select it; `extend` for a Shift click, which takes the range. */
+  /** The entry was clicked, or its checkbox, to select it; `extend` for a Shift click, which takes the range. */
   select: [extend: boolean]
 }>()
 const styles = computed(() => documentEntry({ view, kind }))
@@ -84,6 +89,11 @@ const selects = (event: MouseEvent) =>
 function press(event: MouseEvent) {
   if (selects(event)) emit('select', event.shiftKey)
   else emit('open')
+}
+
+/** The checkbox toggles the entry as a Ctrl click does, and a Shift click on it takes the range. */
+function toggle(event: MouseEvent) {
+  emit('select', event.shiftKey)
 }
 
 /** Shift and a press would select the text between two entries. */
@@ -118,10 +128,21 @@ const menuUI = computed(() => {
     data-slot="document-entry"
     :data-kind="kind"
     :data-selected="selected || undefined"
+    :data-selecting="selecting || undefined"
     :class="styles.root({ class: normalizeClass(className) })"
   >
     <AppContextMenuRoot :disabled="!menu">
       <AppContextMenuTrigger as="div" data-slot="surface" :class="styles.surface()">
+        <!-- Beside the card's button rather than in it, since a button cannot hold another. -->
+        <AppCheckbox
+          v-if="selectable"
+          data-slot="select"
+          :model-value="selected"
+          :ariaLabel="files.selectDocument({ name })"
+          :class="styles.select()"
+          @mousedown="keepTextUnselected"
+          @click="toggle"
+        />
         <button
           type="button"
           :disabled="disabled"
@@ -149,7 +170,6 @@ const menuUI = computed(() => {
                 :class="styles.kind()"
                 aria-hidden="true"
               />
-              <span v-if="selected" class="sr-only">{{ files.documentSelected }},</span>
               <span v-if="kindLabel" class="sr-only">{{ kindLabel }},</span>
               <span data-slot="name" :class="styles.name()">{{ name }}</span>
               <span v-if="$slots.status" data-slot="status" :class="styles.status()">

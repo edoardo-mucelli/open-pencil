@@ -269,8 +269,9 @@ export const TrashFolderWhileSearching: Story = {
 }
 
 /**
- * A Ctrl click selects a card instead of opening it: the selected cards say so, and the bar over
- * the files counts them and offers what can be done with them. Deselect takes them all off.
+ * A Ctrl click selects a card instead of opening it: the selected cards say so in their checkboxes,
+ * and the bar over the files counts them and offers what can be done with them. Deselect takes
+ * them all off.
  */
 export const SelectDocuments: Story = {
   args: { canDelete: true },
@@ -285,15 +286,45 @@ export const SelectDocuments: Story = {
     const bar = within(canvas.getByRole('group', { name: 'Selected files' }))
     await expect(bar.getByText('2 selected')).toBeVisible()
     await expect(canvas.getByRole('status')).toHaveTextContent('2 selected')
-    await expect(
-      canvas.getByRole('button', { name: /^Selected,\s*Homepage redesign/ })
-    ).toBeVisible()
-    await expect(
-      canvas.getByRole('button', { name: /^Selected,\s*Mobile onboarding/ })
-    ).toBeVisible()
+    await expect(canvas.getByRole('checkbox', { name: 'Select Homepage redesign' })).toBeChecked()
+    await expect(canvas.getByRole('checkbox', { name: 'Select Mobile onboarding' })).toBeChecked()
+    await expect(canvas.getByRole('checkbox', { name: 'Select Pricing page' })).not.toBeChecked()
     await expect(canvas.getByRole('button', { name: /^Pricing page/ })).toBeVisible()
     await user.click(bar.getByRole('button', { name: 'Deselect' }))
     await expect(canvas.queryByRole('group', { name: 'Selected files' })).not.toBeInTheDocument()
+  }
+}
+
+/**
+ * Each card has a checkbox that selects it without opening it, for a mouse or a finger as much as
+ * a keyboard. Once a card is selected every card shows its checkbox, and a Shift click on one takes
+ * the cards between it and the last one picked.
+ */
+export const SelectWithCheckboxes: Story = {
+  args: { canDelete: true },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    const user = userEvent.setup()
+    const checkbox = (name: string) => canvas.getByRole('checkbox', { name: `Select ${name}` })
+    await user.click(checkbox('Homepage redesign'))
+    await user.click(checkbox('Mobile onboarding'))
+    await expect(args.onOpen).not.toHaveBeenCalled()
+    const bar = within(canvas.getByRole('group', { name: 'Selected files' }))
+    await expect(bar.getByText('2 selected')).toBeVisible()
+    await expect(canvas.getByRole('status')).toHaveTextContent('2 selected')
+    await expect(checkbox('Homepage redesign')).toBeChecked()
+    await expect(checkbox('Mobile onboarding')).toBeChecked()
+    await expect(checkbox('Pricing page')).not.toBeChecked()
+    await waitFor(() => expect(checkbox('Pricing page')).toBeVisible())
+    await user.keyboard('{Shift>}')
+    await user.click(checkbox('Checkout flow'))
+    await user.keyboard('{/Shift}')
+    await expect(bar.getByText('5 selected')).toBeVisible()
+    await expect(checkbox('Pricing page')).toBeChecked()
+    await expect(checkbox('Brand moodboard')).not.toBeChecked()
+    await user.click(checkbox('Pricing page'))
+    await expect(bar.getByText('4 selected')).toBeVisible()
+    await expect(args.onOpen).not.toHaveBeenCalled()
   }
 }
 

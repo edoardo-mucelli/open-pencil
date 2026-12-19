@@ -79,5 +79,5 @@
   "renameDocument": "名前を変更…",
   "saveAsPrompt": "名前を付けて保存：",
   "browserFileAPINotSupported": "このブラウザはローカルファイルAPIに対応していません。ファイルは同じ場所に保存されず、ダウンロードされます。",
-  "documentSelected": "選択済み"
+  "selectDocument": "{name} を選択"
 }

@@ -79,5 +79,5 @@
   "renameDocument": "Cambiar nombre…",
   "saveAsPrompt": "Guardar como:",
   "browserFileAPINotSupported": "Tu navegador no admite la API de archivos locales. Los archivos se descargarán en lugar de guardarse en el mismo lugar.",
-  "documentSelected": "Seleccionado"
+  "selectDocument": "Seleccionar {name}"
 }

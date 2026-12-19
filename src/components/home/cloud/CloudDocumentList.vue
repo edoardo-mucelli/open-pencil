@@ -40,6 +40,8 @@ const files = useMessages('files')
 // Where the workspace view lets documents be selected, only for those who may delete them.
 const selection = inject(documentSelectionKey, null)
 const selecting = computed(() => (canDelete ? selection : null))
+// With a card selected, every card shows its checkbox, not only the one under the pointer.
+const picking = computed(() => (selecting.value?.selected.value.size ?? 0) > 0)
 // The menu button goes by the name the card shows, as a screen reader reads the card; the delete
 // confirmation names the whole document. On a selected card the items are about the whole
 // selection, which has no one name to rename.
@@ -82,6 +84,7 @@ const metadata = (document: CloudDocumentRow) =>
       :previewURL="document.previewURL"
       :menu="menu(document, label)"
       :selectable="selecting !== null"
+      :selecting="picking"
       :selected="selecting?.selected.value.has(document.id) ?? false"
       @select="selecting?.select(document.id, $event)"
       @open="emit('open', document)"

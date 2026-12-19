@@ -108,10 +108,11 @@ A document can't be moved while it's published as a library, listed in the commu
 
 Where you can delete a workspace's documents, a card can be selected instead of opened:
 
+- Click the checkbox on a card, in its top-left corner in the grid or at the start of its row in the list, to select it or to take it off the selection. It shows when you point at or focus the card, on every card once one is selected, and always on a touch screen. Tab reaches it and Space toggles it.
 - Hold <Keys mac="⌘" other="Ctrl" /> and click a card to select it, or to take it off the selection.
-- Hold <Keys mac="⇧" other="Shift" /> and click a card to select every card from the last one you picked to it, in the order they're shown, folders you've closed left out.
+- Hold <Keys mac="⇧" other="Shift" /> and click a card, or its checkbox, to select every card from the last one you picked to it, in the order they're shown, folders you've closed left out.
 
-A bar above the files says how many are selected, up to 100 at a time, and offers **Move to…**, **Move to Trash…**, and **Deselect**. A selected card's **⋯** menu offers the same two actions for the whole selection. Screen readers read a selected card as "Selected" before its name, and announce the count as it changes.
+A bar above the files says how many are selected, up to 100 at a time, and offers **Move to…**, **Move to Trash…**, and **Deselect**. A selected card's **⋯** menu offers the same two actions for the whole selection. Screen readers read each checkbox as "Select" and the document's name, say whether it is checked, and announce the count as it changes.
 
 Escape, or a click outside the cards, clears the selection. Closing a folder takes the documents inside it off the selection, so an action never reaches a card you can't see, and so does a document leaving the list.
 

@@ -79,5 +79,5 @@
   "renameDocument": "إعادة التسمية…",
   "saveAsPrompt": "حفظ باسم:",
   "browserFileAPINotSupported": "لا يدعم متصفحك واجهة API للملفات المحلية. سيتم تنزيل الملفات بدلًا من حفظها في مكانها.",
-  "documentSelected": "محدد"
+  "selectDocument": "تحديد {name}"
 }

@@ -79,5 +79,5 @@
   "renameDocument": "Umbenennen …",
   "saveAsPrompt": "Speichern unter:",
   "browserFileAPINotSupported": "Dein Browser unterstützt die lokale Datei-API nicht. Dateien werden heruntergeladen, statt direkt gespeichert zu werden.",
-  "documentSelected": "Ausgewählt"
+  "selectDocument": "{name} auswählen"
 }
