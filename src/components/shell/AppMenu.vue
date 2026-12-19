@@ -66,14 +66,14 @@ const { choose: chooseMenuAction, run: runChosenAction } = useChosenMenuAction()
         <span
           v-if="folders"
           data-test-id="app-document-folders"
-          class="min-w-0 shrink-100 truncate ps-1 text-xs text-muted"
+          class="min-w-0 truncate ps-1 text-xs text-muted"
           >{{ folders }}</span
         >
         <input
           v-if="editingName"
           ref="nameInput"
           data-test-id="app-document-name-input"
-          class="min-w-0 flex-auto rounded border border-accent bg-input px-1 py-0.5 text-xs text-surface outline-none"
+          class="max-w-full min-w-0 shrink-0 grow rounded border border-accent bg-input px-1 py-0.5 text-xs text-surface outline-none"
           :value="store.state.documentName"
           @blur="commitRename($event)"
           @keydown="rename.onKeydown"
@@ -81,7 +81,7 @@ const { choose: chooseMenuAction, run: runChosenAction } = useChosenMenuAction()
         <span
           v-else
           data-test-id="app-document-name"
-          class="min-w-0 flex-auto cursor-default truncate rounded px-1 py-0.5 text-xs text-surface hover:bg-hover"
+          class="max-w-full min-w-0 shrink-0 grow cursor-default truncate rounded px-1 py-0.5 text-xs text-surface hover:bg-hover"
           @dblclick="startRename"
           >{{ store.state.documentName }}</span
         >
