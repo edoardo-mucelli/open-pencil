@@ -110,8 +110,9 @@ describe('the picker tree', () => {
     const archive = places.find((place) => place.name === 'Archive')
     expect(archive?.id).toBe(folderNodeID('official/design', 'archive'))
     expect(archive?.location).toEqual({ key: 'official/design', folderId: 'archive' })
-    expect(workspace?.id).toBe(workspaceNodeID('official/design'))
-    expect(workspace?.location).toEqual({ key: 'official/design', folderId: null })
+    const root = places.find((place) => place.kind === 'workspace')
+    expect(root?.id).toBe(workspaceNodeID('official/design'))
+    expect(root?.location).toEqual({ key: 'official/design', folderId: null })
     expect(folderNodeID('official/design', null)).toBe(workspaceNodeID('official/design'))
   })
 

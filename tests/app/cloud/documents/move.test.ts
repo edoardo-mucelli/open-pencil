@@ -259,7 +259,7 @@ describe('moving Cloud documents', () => {
         return []
       }
     }
-    const unavailable = { ok: false, failure: 'unavailable' }
+    const unavailable = { ok: false, failure: 'unavailable' } as const
     expect(
       await moveCloudDocuments({ client: null, documentIds: ['a'], from, to, folderId: null })
     ).toEqual(unavailable)
