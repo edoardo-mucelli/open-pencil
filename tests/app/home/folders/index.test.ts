@@ -9,22 +9,7 @@ import {
   type FolderRow
 } from '@/app/home/folders'
 
-interface Doc {
-  id: string
-  name: string
-  folderId: string | null
-}
-
-const folder = (id: string, name: string, parentId: string | null = null): FolderRow => ({
-  id,
-  name,
-  parentId
-})
-const doc = (id: string, name: string, folderId: string | null = null): Doc => ({
-  id,
-  name,
-  folderId
-})
+import { doc, folder, type Doc } from '#tests/helpers/home/folders'
 
 function group(docs: Doc[], folders: FolderRow[], locale = 'en') {
   return buildFolderTree(docs, folders, {

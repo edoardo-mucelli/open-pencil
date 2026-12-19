@@ -1,24 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { buildFolderTree, type FolderNode, type FolderRow } from '@/app/home/folders'
+import { buildFolderTree, type FolderNode } from '@/app/home/folders'
 import { searchFolderTree, searchOpenFolderIDs } from '@/app/home/folders/search'
 
-interface Doc {
-  id: string
-  name: string
-  folderId: string | null
-}
-
-const folder = (id: string, name: string, parentId: string | null = null): FolderRow => ({
-  id,
-  name,
-  parentId
-})
-const doc = (id: string, name: string, folderId: string | null = null): Doc => ({
-  id,
-  name,
-  folderId
-})
+import { doc, folder, type Doc } from '#tests/helpers/home/folders'
 
 const folders = [
   folder('doop', 'Doop'),

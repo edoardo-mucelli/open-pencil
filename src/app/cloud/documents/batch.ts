@@ -1,8 +1,7 @@
+import type { DocumentSummary } from '@open-pencil/cloud/contract'
+
 /** A document a batch works on: what it is called now, as the server has it. */
-export interface BatchSubject {
-  id: string
-  name: string
-}
+export type BatchSubject = Pick<DocumentSummary, 'id' | 'name'>
 
 /** A document the batch could not finish with, and why. */
 export interface BatchFailed<Failure> extends BatchSubject {

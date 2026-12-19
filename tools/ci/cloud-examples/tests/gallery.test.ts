@@ -46,6 +46,7 @@ function fakeCloud() {
         credits: [],
         kind: input.kind ?? 'design',
         currentRevisionId: null,
+        folderId: null,
         version: 0,
         createdAt: NOW,
         updatedAt: NOW
