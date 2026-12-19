@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { groupDocumentsByFolder } from '@/app/home/folders'
 import {
   MAX_SELECTED_DOCUMENTS,
+  pickCard,
   pruneSelected,
   selectRange,
   toggleSelected,
@@ -62,6 +63,37 @@ describe('selecting a range', () => {
 
   test('a range that fits is not limited', () => {
     expect(selectRange([], order, 'a', 'e').limited).toBe(false)
+  })
+})
+
+describe('clicking cards', () => {
+  const order = ['a', 'b', 'c', 'd', 'e']
+
+  test('a Shift click ranges from the card a Ctrl click picked, without reading the selection back', () => {
+    const first = pickCard([], order, null, 'b', false)
+    expect(first).toEqual({ selected: ['b'], limited: false, anchor: 'b' })
+    expect(pickCard(first.selected, order, first.anchor, 'd', true).selected).toEqual([
+      'b',
+      'c',
+      'd'
+    ])
+  })
+
+  test('a Shift click keeps the anchor where the range began', () => {
+    expect(pickCard(['b'], order, 'b', 'd', true).anchor).toBe('b')
+    expect(pickCard([], order, null, 'c', true)).toEqual({
+      selected: ['c'],
+      limited: false,
+      anchor: 'c'
+    })
+  })
+
+  test('taking a card off leaves the anchor where it was', () => {
+    expect(pickCard(['b', 'd'], order, 'd', 'b', false)).toEqual({
+      selected: ['d'],
+      limited: false,
+      anchor: 'd'
+    })
   })
 })
 

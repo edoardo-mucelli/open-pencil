@@ -58,6 +58,29 @@ export function selectRange(
   return { selected: result, limited }
 }
 
+/** A selection after a click on a card, with the card a later Shift click takes its range from. */
+export interface CardPick extends SelectionChange {
+  anchor: string | null
+}
+
+/**
+ * A click on card `id`: a Shift click (`extend`) adds the range from `anchor`, which stays where
+ * the range began, as a file browser keeps it; a Ctrl or Cmd click toggles the card, and a card it
+ * adds becomes the anchor.
+ */
+export function pickCard(
+  selected: readonly string[],
+  order: readonly string[],
+  anchor: string | null,
+  id: string,
+  extend: boolean,
+  max = MAX_SELECTED_DOCUMENTS
+): CardPick {
+  if (extend) return { ...selectRange(selected, order, anchor, id, max), anchor: anchor ?? id }
+  const change = toggleSelected(selected, id, max)
+  return { ...change, anchor: change.selected.includes(id) ? id : anchor }
+}
+
 /** The part of `selected` that is still listed, in the order it was made. */
 export function pruneSelected(selected: readonly string[], listed: readonly string[]): string[] {
   const known = new Set(listed)

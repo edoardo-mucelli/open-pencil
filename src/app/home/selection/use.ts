@@ -3,7 +3,7 @@ import { computed, watch, type Ref } from 'vue'
 
 import { useOpenOverlays } from '@open-pencil/vue/lifecycle/overlays'
 
-import { pruneSelected, selectRange, toggleSelected } from '.'
+import { pickCard, pruneSelected } from '.'
 
 /** What a click on a document's card leaves in place: a selection bar and cards cannot be left. */
 const KEEPS_SELECTION =
@@ -35,14 +35,11 @@ export function useDocumentSelection(
 
   /** A Ctrl or Cmd click toggles one card; a Shift click adds the cards from the last one to it. */
   function select(id: string, extend: boolean) {
-    if (extend) {
-      apply(selectRange(selection.value, options.order(), anchor, id))
-      // The anchor stays where the range began, as a file browser keeps it.
-      anchor ??= id
-      return
-    }
-    apply(toggleSelected(selection.value, id))
-    anchor = selection.value.includes(id) ? id : anchor
+    // The anchor comes from the click itself: a selection the parent holds through v-model takes
+    // the new value only on its next render, so reading it back here would still find the old one.
+    const pick = pickCard(selection.value, options.order(), anchor, id, extend)
+    anchor = pick.anchor
+    apply(pick)
   }
 
   function clear() {
