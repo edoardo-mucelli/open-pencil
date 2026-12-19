@@ -24,9 +24,11 @@ export default {
     menuTrigger:
       'shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100',
     // The selection's checkbox: shown on hover and focus, on every entry once one is selected, on a
-    // checked one, and always on touch screens. The pseudo-element widens what a press reaches.
+    // checked one, and always where any pointer is touch, so a tap never lands on a hidden box. The
+    // pseudo-element widens what a press reaches, more so for a finger. The transition wins over
+    // the checkbox's own `transition-colors`, so both the fade and its colour change play.
     select:
-      'shadow-sm opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-data-selecting:opacity-100 data-[state=checked]:opacity-100 pointer-coarse:opacity-100 after:absolute after:-inset-1.5'
+      'shadow-sm opacity-0 transition-[opacity,color,background-color,border-color]! motion-reduce:transition-none! group-hover:opacity-100 group-focus-within:opacity-100 group-data-selecting:opacity-100 data-[state=checked]:opacity-100 any-pointer-coarse:opacity-100 after:absolute after:-inset-1.5 pointer-coarse:after:-inset-3'
   },
   variants: {
     kind: {

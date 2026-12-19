@@ -76,7 +76,10 @@ const emit = defineEmits<{
   delete: []
   move: []
   rename: []
-  /** The entry was clicked, or its checkbox, to select it; `extend` for a Shift click, which takes the range. */
+  /**
+   * The entry was clicked, or its checkbox, to select it; `extend` for a Shift click, which takes
+   * the range.
+   */
   select: [extend: boolean]
 }>()
 const styles = computed(() => documentEntry({ view, kind }))
@@ -138,6 +141,7 @@ const menuUI = computed(() => {
           v-if="selectable"
           data-slot="select"
           :model-value="selected"
+          :disabled="disabled"
           :ariaLabel="files.selectDocument({ name })"
           :class="styles.select()"
           @mousedown="keepTextUnselected"
