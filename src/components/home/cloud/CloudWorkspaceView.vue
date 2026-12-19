@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, provide, watch } from 'vue'
 
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
 import { folderKey, groupDocumentsByFolder, type DocumentFolder } from '@/app/home/folders'
 import { useOpenFolders } from '@/app/home/open-folders'
+import { visibleDocumentIDs } from '@/app/home/selection'
+import { documentSelectionKey } from '@/app/home/selection/context'
+import { useDocumentSelection } from '@/app/home/selection/use'
 import { formatStorageBytes } from '@/app/storage/format-bytes'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
@@ -16,6 +19,7 @@ import SegmentedControl from '@/components/ui/select/SegmentedControl.vue'
 
 import CloudDocumentList from './CloudDocumentList.vue'
 import CloudFolder from './CloudFolder.vue'
+import CloudSelectionBar from './CloudSelectionBar.vue'
 import type { CloudDocumentRow } from './types'
 
 /**
@@ -61,12 +65,20 @@ const {
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
+/** The IDs of the documents selected on the cards, in the order they were picked. */
+const selection = defineModel<string[]>('selection', { default: () => [] })
 const emit = defineEmits<{
   open: [document: CloudDocumentRow]
   delete: [document: CloudDocumentRow]
   move: [document: CloudDocumentRow]
   rename: [document: CloudDocumentRow]
   renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  moveFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  /** The selected documents are to be moved, or moved to Trash. */
+  moveSelection: []
+  trashSelection: []
+  /** A click would select more than a selection may hold. */
+  selectionLimit: []
   /** A folder is made inside `parent`, the workspace's top level when it is empty. */
   newFolder: [parent: string[]]
   trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
@@ -101,6 +113,17 @@ const openFolders = useOpenFolders(
     return only && !others.length && !tree.value?.documents.length ? [only.path] : []
   }
 )
+// Documents are selected where the person may delete them; the range a Shift click takes follows
+// the cards as drawn, folders that are closed left out.
+const selecting = useDocumentSelection(selection, {
+  order: () =>
+    tree.value
+      ? visibleDocumentIDs(tree.value, (document) => document.id, openFolders.isOpen)
+      : flat.value.map((entry) => entry.item.id),
+  listed: () => documents.map((document) => document.id),
+  limited: () => emit('selectionLimit')
+})
+provide(documentSelectionKey, { selected: selecting.selected, select: selecting.select })
 // A folder made while its parents are closed would be made out of sight, so they open.
 watch(
   () => emptyFolders.map((folder) => [...folder]),
@@ -174,6 +197,16 @@ watch(
         </SegmentedControl>
       </div>
     </header>
+
+    <CloudSelectionBar
+      v-if="canDelete && selection.length > 0"
+      :count="selection.length"
+      :can-move="canMove"
+      :can-trash="canDelete"
+      @move="emit('moveSelection')"
+      @trash="emit('trashSelection')"
+      @clear="selecting.clear"
+    />
 
     <AppAlert
       v-if="state === 'offline'"
@@ -253,6 +286,7 @@ watch(
         @rename="emit('rename', $event)"
         @toggle="openFolders.setOpen"
         @rename-folder="emit('renameFolder', $event)"
+        @move-folder="emit('moveFolder', $event)"
         @new-folder="emit('newFolder', $event.segments)"
         @trash-folder="emit('trashFolder', $event)"
       />

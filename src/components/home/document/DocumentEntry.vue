@@ -33,6 +33,8 @@ const {
   previewURL,
   view = 'grid',
   disabled = false,
+  selectable = false,
+  selected = false,
   menu,
   class: className
 } = defineProps<{
@@ -43,6 +45,12 @@ const {
   previewURL?: string | null
   view?: 'grid' | 'list'
   disabled?: boolean
+  /**
+   * A Ctrl, Cmd, or Shift click selects the entry instead of opening it; a plain click still opens.
+   */
+  selectable?: boolean
+  /** The entry is one of the selected ones, which it shows. */
+  selected?: boolean
   /**
    * Labels of the entry's menu, opened from its ⋯ button or by right-clicking; none without them.
    * `destructive: false` marks an item that only takes the entry off a list, such as Recents.
@@ -58,9 +66,31 @@ const {
   }
   class?: HTMLAttributes['class']
 }>()
-const emit = defineEmits<{ open: []; delete: []; move: []; rename: [] }>()
+const emit = defineEmits<{
+  open: []
+  delete: []
+  move: []
+  rename: []
+  /** The entry was clicked to select it; `extend` for a Shift click, which takes the range. */
+  select: [extend: boolean]
+}>()
 const styles = computed(() => documentEntry({ view, kind }))
 const files = useMessages('files')
+const cloud = useMessages('cloud/editor')
+
+/** Whether a click is a click to select: with Ctrl, Cmd, or Shift held on a selectable entry. */
+const selects = (event: MouseEvent) =>
+  selectable && (event.ctrlKey || event.metaKey || event.shiftKey)
+
+function press(event: MouseEvent) {
+  if (selects(event)) emit('select', event.shiftKey)
+  else emit('open')
+}
+
+/** Shift and a press would select the text between two entries. */
+function keepTextUnselected(event: MouseEvent) {
+  if (selects(event)) event.preventDefault()
+}
 const kindLabel = computed(() =>
   kind
     ? {
@@ -88,6 +118,7 @@ const menuUI = computed(() => {
   <div
     data-slot="document-entry"
     :data-kind="kind"
+    :data-selected="selected || undefined"
     :class="styles.root({ class: normalizeClass(className) })"
   >
     <AppContextMenuRoot :disabled="!menu">
@@ -97,7 +128,8 @@ const menuUI = computed(() => {
           :disabled="disabled"
           data-slot="trigger"
           :class="styles.trigger()"
-          @click="emit('open')"
+          @mousedown="keepTextUnselected"
+          @click="press"
         >
           <span v-if="view === 'grid'" data-slot="preview" :class="styles.preview()">
             <img v-if="previewURL" :src="previewURL" alt="" :class="styles.image()" />
@@ -118,6 +150,7 @@ const menuUI = computed(() => {
                 :class="styles.kind()"
                 aria-hidden="true"
               />
+              <span v-if="selected" class="sr-only">{{ cloud.homeSelected }},</span>
               <span v-if="kindLabel" class="sr-only">{{ kindLabel }},</span>
               <span data-slot="name" :class="styles.name()">{{ name }}</span>
               <span v-if="$slots.status" data-slot="status" :class="styles.status()">

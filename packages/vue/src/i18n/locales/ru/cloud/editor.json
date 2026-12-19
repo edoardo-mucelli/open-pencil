@@ -106,6 +106,67 @@
   "moveFailed": "Сервер не переместил документ. Повторите попытку через минуту.",
   "moved": "«{name}» перемещён в {workspace}.",
   "movedToFolder": "«{name}» перемещён в папку {folder} пространства {workspace}.",
+  "moveManyHeading": {
+    "one": "Переместить {count} файл",
+    "few": "Переместить {count} файла",
+    "many": "Переместить {count} файлов"
+  },
+  "moveFolderHeading": "Переместить папку «{name}»",
+  "moveFolderDescription": "Документы в ней сохраняют историю версий, комментарии и доступы. Документы в корзине остаются на месте, если папка переходит в другое рабочее пространство.",
+  "moveProgress": "Перемещение {current} из {total}…",
+  "moveBlocked": "Недоступно",
+  "moveFolderFailedHeading": "Не удалось переместить папку",
+  "moveManyFailedHeading": {
+    "one": "Не удалось переместить {count} файл",
+    "few": "Не удалось переместить {count} файла",
+    "many": "Не удалось переместить {count} файлов"
+  },
+  "batchPartialDescription": "Остальные перемещены. Закройте это окно, чтобы увидеть их на новых местах, или повторите для перечисленных.",
+  "movedMany": {
+    "one": "Перемещён {count} файл.",
+    "few": "Перемещено {count} файла.",
+    "many": "Перемещено {count} файлов."
+  },
+  "folderMoved": "Папка «{name}» перемещена.",
+  "movedWhere": "Теперь в {workspace}.",
+  "movedWhereFolder": "Теперь в папке {folder} в {workspace}.",
+  "homeMoveTo": "Переместить в…",
+  "homeSelectedCount": {
+    "one": "Выбран {count}",
+    "few": "Выбрано {count}",
+    "many": "Выбрано {count}"
+  },
+  "homeSelectionBar": "Выбранные файлы",
+  "homeSelectionClear": "Снять выделение",
+  "homeSelected": "Выбрано",
+  "homeSelectionLimit": {
+    "one": "Можно выбрать не более {count} файла за раз.",
+    "few": "Можно выбрать не более {count} файлов за раз.",
+    "many": "Можно выбрать не более {count} файлов за раз."
+  },
+  "selectionMoveItem": {
+    "one": "Переместить {count} файл…",
+    "few": "Переместить {count} файла…",
+    "many": "Переместить {count} файлов…"
+  },
+  "selectionTrashItem": {
+    "one": "Переместить {count} файл в корзину…",
+    "few": "Переместить {count} файла в корзину…",
+    "many": "Переместить {count} файлов в корзину…"
+  },
+  "trashManyHeading": {
+    "one": "Переместить {count} файл в корзину?",
+    "few": "Переместить {count} файла в корзину?",
+    "many": "Переместить {count} файлов в корзину?"
+  },
+  "trashManyDescription": "Они переместятся в корзину для всех, кто может их открыть. Какое-то время их можно будет восстановить оттуда.",
+  "trashProgress": "Перемещение в корзину: {current} из {total}…",
+  "trashManyFailedHeading": {
+    "one": "Не удалось переместить {count} файл в корзину",
+    "few": "Не удалось переместить {count} файла в корзину",
+    "many": "Не удалось переместить {count} файлов в корзину"
+  },
+  "batchTrashFailed": "Это устройство не смогло это записать. Повторите попытку.",
   "nameRequired": "Введите название.",
   "nameHasSeparator": "Название не может содержать « / ».",
   "folderNameLabel": "Название",

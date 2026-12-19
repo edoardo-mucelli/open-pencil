@@ -5,6 +5,7 @@ import {
   expandedFor,
   folderExists,
   folderNodeID,
+  isBlockedLocation,
   locationNodeID,
   pickerPlaces,
   pickerTree,
@@ -216,5 +217,22 @@ describe('naming a new folder', () => {
       v: [['Z']]
     })
     expect(withMadeFolder(once, { key: 'w', path: [] })).toEqual({ w: [['A', 'New']] })
+  })
+})
+
+describe('a folder being moved', () => {
+  const blocked = { key: 'ws', path: ['A', 'B'] }
+
+  test('blocks itself and the folders inside it, in its own workspace', () => {
+    expect(isBlockedLocation({ key: 'ws', path: ['A', 'B'] }, blocked)).toBe(true)
+    expect(isBlockedLocation({ key: 'ws', path: ['A', 'B', 'C'] }, blocked)).toBe(true)
+  })
+
+  test('blocks no other place', () => {
+    expect(isBlockedLocation({ key: 'ws', path: ['A'] }, blocked)).toBe(false)
+    expect(isBlockedLocation({ key: 'ws', path: [] }, blocked)).toBe(false)
+    expect(isBlockedLocation({ key: 'ws', path: ['A', 'BC'] }, blocked)).toBe(false)
+    expect(isBlockedLocation({ key: 'other', path: ['A', 'B'] }, blocked)).toBe(false)
+    expect(isBlockedLocation({ key: 'ws', path: ['A', 'B'] }, null)).toBe(false)
   })
 })

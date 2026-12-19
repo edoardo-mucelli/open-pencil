@@ -106,6 +106,67 @@
   "moveFailed": "Serwer nie przeniósł dokumentu. Spróbuj ponownie za chwilę.",
   "moved": "Przeniesiono „{name}” do {workspace}.",
   "movedToFolder": "Przeniesiono „{name}” do folderu {folder} w {workspace}.",
+  "moveManyHeading": {
+    "one": "Przenieś {count} plik",
+    "few": "Przenieś {count} pliki",
+    "many": "Przenieś {count} plików"
+  },
+  "moveFolderHeading": "Przenieś folder „{name}”",
+  "moveFolderDescription": "Dokumenty w nim zachowują historię wersji, komentarze i udostępnienia. Dokumenty w koszu zostają na miejscu, jeśli folder trafi do innego obszaru roboczego.",
+  "moveProgress": "Przenoszenie {current} z {total}…",
+  "moveBlocked": "Niedostępne",
+  "moveFolderFailedHeading": "Nie udało się przenieść folderu",
+  "moveManyFailedHeading": {
+    "one": "Nie udało się przenieść {count} pliku",
+    "few": "Nie udało się przenieść {count} plików",
+    "many": "Nie udało się przenieść {count} plików"
+  },
+  "batchPartialDescription": "Pozostałe zostały przeniesione. Zamknij to okno, aby zobaczyć je na nowych miejscach, albo spróbuj ponownie dla wymienionych.",
+  "movedMany": {
+    "one": "Przeniesiono {count} plik.",
+    "few": "Przeniesiono {count} pliki.",
+    "many": "Przeniesiono {count} plików."
+  },
+  "folderMoved": "Przeniesiono folder „{name}”.",
+  "movedWhere": "Teraz w {workspace}.",
+  "movedWhereFolder": "Teraz w folderze {folder} w {workspace}.",
+  "homeMoveTo": "Przenieś do…",
+  "homeSelectedCount": {
+    "one": "Wybrano {count}",
+    "few": "Wybrano {count}",
+    "many": "Wybrano {count}"
+  },
+  "homeSelectionBar": "Wybrane pliki",
+  "homeSelectionClear": "Odznacz",
+  "homeSelected": "Wybrano",
+  "homeSelectionLimit": {
+    "one": "Możesz wybrać naraz najwyżej {count} plik.",
+    "few": "Możesz wybrać naraz najwyżej {count} pliki.",
+    "many": "Możesz wybrać naraz najwyżej {count} plików."
+  },
+  "selectionMoveItem": {
+    "one": "Przenieś {count} plik…",
+    "few": "Przenieś {count} pliki…",
+    "many": "Przenieś {count} plików…"
+  },
+  "selectionTrashItem": {
+    "one": "Przenieś {count} plik do kosza…",
+    "few": "Przenieś {count} pliki do kosza…",
+    "many": "Przenieś {count} plików do kosza…"
+  },
+  "trashManyHeading": {
+    "one": "Przenieść {count} plik do kosza?",
+    "few": "Przenieść {count} pliki do kosza?",
+    "many": "Przenieść {count} plików do kosza?"
+  },
+  "trashManyDescription": "Trafią do kosza dla wszystkich, którzy mogą je otworzyć. Przez jakiś czas możesz je stamtąd przywrócić.",
+  "trashProgress": "Przenoszenie do kosza {current} z {total}…",
+  "trashManyFailedHeading": {
+    "one": "Nie udało się przenieść {count} pliku do kosza",
+    "few": "Nie udało się przenieść {count} plików do kosza",
+    "many": "Nie udało się przenieść {count} plików do kosza"
+  },
+  "batchTrashFailed": "To urządzenie nie mogło tego zapisać. Spróbuj ponownie.",
   "nameRequired": "Wpisz nazwę.",
   "nameHasSeparator": "Nazwa nie może zawierać „ / ”.",
   "folderNameLabel": "Nazwa",

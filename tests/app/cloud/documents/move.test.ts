@@ -6,9 +6,11 @@ import type { DocumentSummary } from '@open-pencil/cloud/contract'
 import {
   MOVE_FAILURE_MESSAGES,
   moveCloudDocument,
+  moveCloudFolder,
   moveDestinations,
   moveFailureOf,
-  readWorkspaceFolders
+  readWorkspaceFolders,
+  sharedLocation
 } from '@/app/cloud/documents/move'
 import { createMemoryLocalCanvasStore, type LocalCanvasStore } from '@/app/storage/local-store'
 import { resetLocalCanvasStoreForTests } from '@/app/storage/local-store/store'
@@ -70,6 +72,7 @@ describe('why a move failed', () => {
     expect(moveFailureOf(refusal(409, 'document_not_movable'))).toBe('not-movable')
     expect(moveFailureOf(refusal(409, 'storage_quota_exceeded'))).toBe('quota')
     expect(moveFailureOf(refusal(403, 'forbidden'))).toBe('forbidden')
+    expect(moveFailureOf(refusal(400, 'invalid_request'))).toBe('too-long')
   })
 
   test('anything else is unavailable, a missing document included', () => {
@@ -80,7 +83,7 @@ describe('why a move failed', () => {
 
   test('every failure has a message', () => {
     expect(Object.keys(MOVE_FAILURE_MESSAGES).toSorted()).toEqual(
-      ['forbidden', 'not-movable', 'quota', 'unavailable'].toSorted()
+      ['forbidden', 'not-movable', 'quota', 'too-long', 'unavailable'].toSorted()
     )
   })
 })
@@ -199,6 +202,122 @@ describe('moving a Cloud document', () => {
     expect(
       await moveCloudDocument({ client: null, documentId: 'poster', from, to, name: 'Poster' })
     ).toEqual({ ok: false, failure: 'unavailable' })
+  })
+})
+
+describe('moving a Cloud folder within its workspace', () => {
+  const location = { providerId: PROVIDER, profileId: SERVER, containerId: 'design' }
+  const elsewhere = { providerId: PROVIDER, profileId: SERVER, containerId: 'brand' }
+  let store: LocalCanvasStore
+
+  async function keep(id: string, name: string, at = location) {
+    await store.writeCanvas({
+      id,
+      ...at,
+      name,
+      figBytes: new Uint8Array([1]),
+      syncStatus: 'synced'
+    })
+  }
+
+  beforeEach(() => {
+    store = createMemoryLocalCanvasStore()
+    resetLocalCanvasStoreForTests(store)
+  })
+  afterEach(() => resetLocalCanvasStoreForTests())
+
+  test('asks the server once, then gives this workspace’s copies the names it has', async () => {
+    await keep('a', 'Product / Roadmap')
+    await keep('b', 'Product / Archive / Summary')
+    await keep('c', 'Brand / Logo')
+    await keep('d', 'Product / Roadmap', elsewhere)
+    const asked: [string, string[], string[]][] = []
+    const result = await moveCloudFolder({
+      client: {
+        moveFolder: async (workspaceId, path, to) => {
+          asked.push([workspaceId, path, to])
+          return 2
+        }
+      },
+      location,
+      path: ['Product', 'Archive'],
+      to: ['Brand']
+    })
+    expect(result).toEqual({ ok: true, count: 2 })
+    expect(asked).toEqual([['design', ['Product', 'Archive'], ['Brand']]])
+    expect((await store.getMeta('a'))?.name).toBe('Product / Roadmap')
+    expect((await store.getMeta('b'))?.name).toBe('Brand / Archive / Summary')
+    expect((await store.getMeta('c'))?.name).toBe('Brand / Logo')
+    expect((await store.getMeta('d'))?.name).toBe('Product / Roadmap')
+  })
+
+  test('a refusal leaves the copies as they were, and says why', async () => {
+    await keep('a', 'Product / Roadmap')
+    const refusing = (status: number, code: string) => ({
+      moveFolder: async (): Promise<number> => {
+        throw new CloudAPIError('refused', status, code)
+      }
+    })
+    expect(
+      await moveCloudFolder({
+        client: refusing(400, 'invalid_request'),
+        location,
+        path: ['Product'],
+        to: ['Brand']
+      })
+    ).toEqual({ ok: false, failure: 'too-long' })
+    expect(
+      await moveCloudFolder({
+        client: refusing(403, 'forbidden'),
+        location,
+        path: ['Product'],
+        to: ['Brand']
+      })
+    ).toEqual({ ok: false, failure: 'forbidden' })
+    expect((await store.getMeta('a'))?.name).toBe('Product / Roadmap')
+  })
+
+  test('without a signed-in client or a workspace nothing is asked', async () => {
+    expect(await moveCloudFolder({ client: null, location, path: ['A'], to: [] })).toEqual({
+      ok: false,
+      failure: 'unavailable'
+    })
+    expect(
+      await moveCloudFolder({
+        client: { moveFolder: async () => 1 },
+        location: { providerId: PROVIDER, profileId: SERVER },
+        path: ['A'],
+        to: []
+      })
+    ).toEqual({ ok: false, failure: 'unavailable' })
+  })
+})
+
+describe('where documents are now', () => {
+  test('is the place they share, which the dialog marks', () => {
+    expect(
+      sharedLocation('ws', [
+        { id: '1', name: 'Product / Roadmap' },
+        { id: '2', name: 'Product / Summary' }
+      ])
+    ).toEqual({ key: 'ws', path: ['Product'] })
+    expect(sharedLocation('ws', [{ id: '1', name: 'Loose' }])).toEqual({ key: 'ws', path: [] })
+  })
+
+  test('is none when they are in several places, or there are none', () => {
+    expect(
+      sharedLocation('ws', [
+        { id: '1', name: 'Product / Roadmap' },
+        { id: '2', name: 'Brand / Logo' }
+      ])
+    ).toBeNull()
+    expect(
+      sharedLocation('ws', [
+        { id: '1', name: 'Product / Roadmap' },
+        { id: '2', name: 'Loose' }
+      ])
+    ).toBeNull()
+    expect(sharedLocation('ws', [])).toBeNull()
   })
 })
 

@@ -106,6 +106,58 @@
   "moveFailed": "Der Server hat das Dokument nicht verschoben. Versuche es gleich noch einmal.",
   "moved": "„{name}“ wurde nach {workspace} verschoben.",
   "movedToFolder": "„{name}“ wurde nach {folder} in {workspace} verschoben.",
+  "moveManyHeading": {
+    "one": "{count} Datei verschieben",
+    "many": "{count} Dateien verschieben"
+  },
+  "moveFolderHeading": "Ordner „{name}“ verschieben",
+  "moveFolderDescription": "Die Dokumente darin behalten Versionsverlauf, Kommentare und Freigaben. Dokumente im Papierkorb bleiben zurück, wenn der Ordner in einen anderen Arbeitsbereich geht.",
+  "moveProgress": "{current} von {total} werden verschoben …",
+  "moveBlocked": "Nicht verfügbar",
+  "moveFolderFailedHeading": "Der Ordner konnte nicht verschoben werden",
+  "moveManyFailedHeading": {
+    "one": "{count} Datei konnte nicht verschoben werden",
+    "many": "{count} Dateien konnten nicht verschoben werden"
+  },
+  "batchPartialDescription": "Die anderen wurden verschoben. Schließe dies, um sie am neuen Ort zu sehen, oder versuche es für die aufgeführten erneut.",
+  "movedMany": {
+    "one": "{count} Datei verschoben.",
+    "many": "{count} Dateien verschoben."
+  },
+  "folderMoved": "Ordner „{name}“ verschoben.",
+  "movedWhere": "Jetzt in {workspace}.",
+  "movedWhereFolder": "Jetzt in {folder} in {workspace}.",
+  "homeMoveTo": "Verschieben nach …",
+  "homeSelectedCount": {
+    "one": "{count} ausgewählt",
+    "many": "{count} ausgewählt"
+  },
+  "homeSelectionBar": "Ausgewählte Dateien",
+  "homeSelectionClear": "Auswahl aufheben",
+  "homeSelected": "Ausgewählt",
+  "homeSelectionLimit": {
+    "one": "Du kannst höchstens {count} Datei auf einmal auswählen.",
+    "many": "Du kannst höchstens {count} Dateien auf einmal auswählen."
+  },
+  "selectionMoveItem": {
+    "one": "{count} Datei verschieben …",
+    "many": "{count} Dateien verschieben …"
+  },
+  "selectionTrashItem": {
+    "one": "{count} Datei in den Papierkorb verschieben …",
+    "many": "{count} Dateien in den Papierkorb verschieben …"
+  },
+  "trashManyHeading": {
+    "one": "{count} Datei in den Papierkorb verschieben?",
+    "many": "{count} Dateien in den Papierkorb verschieben?"
+  },
+  "trashManyDescription": "Sie landen im Papierkorb, für alle, die sie öffnen können. Du kannst sie dort eine Zeit lang wiederherstellen.",
+  "trashProgress": "{current} von {total} werden in den Papierkorb verschoben …",
+  "trashManyFailedHeading": {
+    "one": "{count} Datei konnte nicht in den Papierkorb verschoben werden",
+    "many": "{count} Dateien konnten nicht in den Papierkorb verschoben werden"
+  },
+  "batchTrashFailed": "Dieses Gerät konnte es nicht festhalten. Versuche es erneut.",
   "nameRequired": "Gib einen Namen ein.",
   "nameHasSeparator": "Ein Name darf „ / “ nicht enthalten.",
   "folderNameLabel": "Name",

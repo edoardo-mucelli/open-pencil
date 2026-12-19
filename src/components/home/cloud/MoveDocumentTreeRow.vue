@@ -23,7 +23,8 @@ const {
   level,
   expanded = false,
   hasChildren = false,
-  current = false
+  current = false,
+  blocked = false
 } = defineProps<{
   node: PickerNode
   /** How deep the row is, from 1 for a workspace. */
@@ -32,6 +33,8 @@ const {
   hasChildren?: boolean
   /** The document is here now, which is no place to move it to. */
   current?: boolean
+  /** The folder being moved is here or above, which is no place to move it to. */
+  blocked?: boolean
 }>()
 const emit = defineEmits<{
   toggle: []
@@ -51,6 +54,8 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     :class="ui.row()"
     :style="indent"
     :data-current="current || undefined"
+    :data-blocked="blocked || undefined"
+    :aria-disabled="blocked || undefined"
   >
     <span :class="ui.chevron()" aria-hidden="true" @click.stop="hasChildren && emit('toggle')">
       <icon-lucide-chevron-right
@@ -64,6 +69,7 @@ const indent = computed(() => ({ paddingInlineStart: `${(level - 1) * 1 + 0.25}r
     <icon-lucide-folder v-else :class="ui.icon()" aria-hidden="true" />
     <span :class="ui.name()">{{ node.name }}</span>
     <span v-if="current" :class="ui.hint()">{{ t.moveCurrent }}</span>
+    <span v-else-if="blocked" :class="ui.hint()">{{ t.moveBlocked }}</span>
     <span v-else-if="node.kind === 'folder' && node.empty" :class="ui.hint()">{{
       t.homeFolderEmpty
     }}</span>

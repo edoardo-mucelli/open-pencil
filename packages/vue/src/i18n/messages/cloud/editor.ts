@@ -157,6 +157,53 @@ export const cloudMessageDefaults = {
   moved: params('Moved “{name}” to {workspace}.'),
   movedToFolder: params('Moved “{name}” to {folder} in {workspace}.'),
 
+  // Moving several documents, or a folder
+  moveManyHeading: count({ one: 'Move {count} file', many: 'Move {count} files' }),
+  moveFolderHeading: params('Move the folder “{name}”'),
+  moveFolderDescription:
+    'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
+  moveProgress: params('Moving {current} of {total}…'),
+  moveBlocked: 'Not available',
+  moveFolderFailedHeading: 'Couldn’t move the folder',
+  moveManyFailedHeading: count({
+    one: '{count} file couldn’t be moved',
+    many: '{count} files couldn’t be moved'
+  }),
+  batchPartialDescription:
+    'The others went through. Close this to see them where they are, or try again for the ones listed.',
+  movedMany: count({ one: 'Moved {count} file.', many: 'Moved {count} files.' }),
+  folderMoved: params('Moved the folder “{name}”.'),
+  movedWhere: params('Now in {workspace}.'),
+  movedWhereFolder: params('Now in {folder} in {workspace}.'),
+  homeMoveTo: 'Move to…',
+
+  // Selecting several documents on Home
+  homeSelectedCount: count({ one: '{count} selected', many: '{count} selected' }),
+  homeSelectionBar: 'Selected files',
+  homeSelectionClear: 'Deselect',
+  homeSelected: 'Selected',
+  homeSelectionLimit: count({
+    one: 'You can select up to {count} file at a time.',
+    many: 'You can select up to {count} files at a time.'
+  }),
+  selectionMoveItem: count({ one: 'Move {count} file…', many: 'Move {count} files…' }),
+  selectionTrashItem: count({
+    one: 'Move {count} file to Trash…',
+    many: 'Move {count} files to Trash…'
+  }),
+  trashManyHeading: count({
+    one: 'Move {count} file to Trash?',
+    many: 'Move {count} files to Trash?'
+  }),
+  trashManyDescription:
+    'They move to Trash for everyone who can open them. You can restore them from there for a while.',
+  trashProgress: params('Moving {current} of {total} to Trash…'),
+  trashManyFailedHeading: count({
+    one: '{count} file couldn’t be moved to Trash',
+    many: '{count} files couldn’t be moved to Trash'
+  }),
+  batchTrashFailed: 'This device couldn’t record it. Try again.',
+
   // Renaming and organizing folders
   nameRequired: 'Enter a name.',
   nameHasSeparator: 'A name can’t contain “ / ”.',

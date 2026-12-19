@@ -106,6 +106,49 @@
   "moveFailed": "服务器未能移动该文档。请稍后重试。",
   "moved": "已将“{name}”移动到 {workspace}。",
   "movedToFolder": "已将“{name}”移动到 {workspace} 的 {folder}。",
+  "moveManyHeading": {
+    "many": "移动 {count} 个文件"
+  },
+  "moveFolderHeading": "移动文件夹“{name}”",
+  "moveFolderDescription": "其中的文档会保留版本历史、评论和共享设置。如果文件夹移到其他工作区，回收站中的文档会留在原处。",
+  "moveProgress": "正在移动第 {current} 个，共 {total} 个…",
+  "moveBlocked": "不可用",
+  "moveFolderFailedHeading": "无法移动文件夹",
+  "moveManyFailedHeading": {
+    "many": "有 {count} 个文件无法移动"
+  },
+  "batchPartialDescription": "其余文件已移动。关闭后可在新位置查看，列出的文件可以再试一次。",
+  "movedMany": {
+    "many": "已移动 {count} 个文件。"
+  },
+  "folderMoved": "已移动文件夹“{name}”。",
+  "movedWhere": "现在位于 {workspace}。",
+  "movedWhereFolder": "现在位于 {workspace} 的 {folder}。",
+  "homeMoveTo": "移动到…",
+  "homeSelectedCount": {
+    "many": "已选择 {count} 个"
+  },
+  "homeSelectionBar": "已选择的文件",
+  "homeSelectionClear": "取消选择",
+  "homeSelected": "已选择",
+  "homeSelectionLimit": {
+    "many": "一次最多可选择 {count} 个文件。"
+  },
+  "selectionMoveItem": {
+    "many": "移动 {count} 个文件…"
+  },
+  "selectionTrashItem": {
+    "many": "将 {count} 个文件移到回收站…"
+  },
+  "trashManyHeading": {
+    "many": "将 {count} 个文件移到回收站？"
+  },
+  "trashManyDescription": "所有能打开它们的人都会看到它们移到回收站。一段时间内可以从回收站恢复。",
+  "trashProgress": "正在将第 {current} 个移到回收站，共 {total} 个…",
+  "trashManyFailedHeading": {
+    "many": "有 {count} 个文件无法移到回收站"
+  },
+  "batchTrashFailed": "此设备无法记录这一操作。请重试。",
   "nameRequired": "请输入名称。",
   "nameHasSeparator": "名称不能包含“ / ”。",
   "folderNameLabel": "名称",

@@ -31,7 +31,7 @@ const iconButton = tv(iconButtonTheme)
  * A folder of a workspace's files: a collapsible with its subfolders, then its documents. The
  * parent keeps which folders are open, so the choice outlives the list redrawing. Where the person
  * may organize the workspace, a ⋯ button and a right-click open the folder's menu: rename it, make
- * a folder in it, or move it to Trash.
+ * a folder in it, move it to another folder or workspace, or move it to Trash.
  */
 const {
   folder,
@@ -56,6 +56,7 @@ const emit = defineEmits<{
   rename: [document: CloudDocumentRow]
   toggle: [path: string, open: boolean]
   renameFolder: [folder: DocumentFolder<CloudDocumentRow>]
+  moveFolder: [folder: DocumentFolder<CloudDocumentRow>]
   newFolder: [folder: DocumentFolder<CloudDocumentRow>]
   trashFolder: [folder: DocumentFolder<CloudDocumentRow>]
 }>()
@@ -104,6 +105,10 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
                 <icon-lucide-folder-plus :class="menuUI.icon" />
                 {{ t.homeNewSubfolder }}
               </ContextMenuItem>
+              <ContextMenuItem :class="menuUI.item" @select="emit('moveFolder', folder)">
+                <icon-lucide-folder-input :class="menuUI.icon" />
+                {{ t.homeMoveTo }}
+              </ContextMenuItem>
               <ContextMenuItem :class="menuUI.destructive" @select="emit('trashFolder', folder)">
                 <icon-lucide-trash-2 :class="menuUI.icon" />
                 {{ t.homeFolderTrash }}
@@ -148,6 +153,14 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
                 {{ t.homeNewSubfolder }}
               </DropdownMenuItem>
               <DropdownMenuItem
+                :class="menuUI.item"
+                data-test-id="home-folder-move"
+                @select="emit('moveFolder', folder)"
+              >
+                <icon-lucide-folder-input :class="menuUI.icon" />
+                {{ t.homeMoveTo }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 :class="menuUI.destructive"
                 data-test-id="home-folder-trash"
                 @select="emit('trashFolder', folder)"
@@ -176,6 +189,7 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
         @rename="emit('rename', $event)"
         @toggle="(path, open) => emit('toggle', path, open)"
         @rename-folder="emit('renameFolder', $event)"
+        @move-folder="emit('moveFolder', $event)"
         @new-folder="emit('newFolder', $event)"
         @trash-folder="emit('trashFolder', $event)"
       />

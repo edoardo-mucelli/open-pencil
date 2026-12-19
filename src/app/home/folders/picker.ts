@@ -1,3 +1,4 @@
+import { isUnder } from '@open-pencil/cloud/contract'
 import { searchFold } from '@open-pencil/std/strings'
 
 import { folderKey, groupDocumentsByFolder, type DocumentFolder } from '.'
@@ -66,6 +67,14 @@ export const locationNodeID = (location: MoveLocation) => folderNodeID(location.
 
 export function sameLocation(a: MoveLocation | null, b: MoveLocation | null): boolean {
   return a !== null && b !== null && a.key === b.key && folderKey(a.path) === folderKey(b.path)
+}
+
+/**
+ * Whether `location` is `blocked`, a folder being moved, or a folder inside it: no place the folder
+ * can go. Another workspace has none, whatever its folders are called.
+ */
+export function isBlockedLocation(location: MoveLocation, blocked: MoveLocation | null): boolean {
+  return blocked !== null && location.key === blocked.key && isUnder(location.path, blocked.path)
 }
 
 function folderNode(key: string, folder: DocumentFolder<string>): PickerNode {

@@ -106,6 +106,58 @@
   "moveFailed": "Il server non ha spostato il documento. Riprova tra un momento.",
   "moved": "«{name}» spostato in {workspace}.",
   "movedToFolder": "«{name}» spostato in {folder} di {workspace}.",
+  "moveManyHeading": {
+    "one": "Sposta {count} file",
+    "many": "Sposta {count} file"
+  },
+  "moveFolderHeading": "Sposta la cartella «{name}»",
+  "moveFolderDescription": "I documenti al suo interno mantengono cronologia delle versioni, commenti e condivisioni. I documenti nel Cestino restano dove sono se la cartella va in un’altra area di lavoro.",
+  "moveProgress": "Spostamento {current} di {total}…",
+  "moveBlocked": "Non disponibile",
+  "moveFolderFailedHeading": "Impossibile spostare la cartella",
+  "moveManyFailedHeading": {
+    "one": "{count} file non è stato spostato",
+    "many": "{count} file non sono stati spostati"
+  },
+  "batchPartialDescription": "Gli altri sono stati spostati. Chiudi per vederli dove sono, oppure riprova per quelli elencati.",
+  "movedMany": {
+    "one": "{count} file spostato.",
+    "many": "{count} file spostati."
+  },
+  "folderMoved": "Cartella «{name}» spostata.",
+  "movedWhere": "Ora in {workspace}.",
+  "movedWhereFolder": "Ora in {folder} di {workspace}.",
+  "homeMoveTo": "Sposta in…",
+  "homeSelectedCount": {
+    "one": "{count} selezionato",
+    "many": "{count} selezionati"
+  },
+  "homeSelectionBar": "File selezionati",
+  "homeSelectionClear": "Deseleziona",
+  "homeSelected": "Selezionato",
+  "homeSelectionLimit": {
+    "one": "Puoi selezionare fino a {count} file alla volta.",
+    "many": "Puoi selezionare fino a {count} file alla volta."
+  },
+  "selectionMoveItem": {
+    "one": "Sposta {count} file…",
+    "many": "Sposta {count} file…"
+  },
+  "selectionTrashItem": {
+    "one": "Sposta {count} file nel cestino…",
+    "many": "Sposta {count} file nel cestino…"
+  },
+  "trashManyHeading": {
+    "one": "Spostare {count} file nel cestino?",
+    "many": "Spostare {count} file nel cestino?"
+  },
+  "trashManyDescription": "Vengono spostati nel cestino per tutti coloro che possono aprirli. Puoi ripristinarli da lì per un po’ di tempo.",
+  "trashProgress": "Spostamento nel cestino {current} di {total}…",
+  "trashManyFailedHeading": {
+    "one": "{count} file non è stato spostato nel cestino",
+    "many": "{count} file non sono stati spostati nel cestino"
+  },
+  "batchTrashFailed": "Questo dispositivo non è riuscito a registrarlo. Riprova.",
   "nameRequired": "Inserisci un nome.",
   "nameHasSeparator": "Un nome non può contenere “ / ”.",
   "folderNameLabel": "Nome",

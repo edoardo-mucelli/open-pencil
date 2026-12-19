@@ -106,6 +106,58 @@
   "moveFailed": "Le serveur n’a pas déplacé le document. Réessayez dans un instant.",
   "moved": "« {name} » a été déplacé vers {workspace}.",
   "movedToFolder": "« {name} » a été déplacé vers {folder} dans {workspace}.",
+  "moveManyHeading": {
+    "one": "Déplacer {count} fichier",
+    "many": "Déplacer {count} fichiers"
+  },
+  "moveFolderHeading": "Déplacer le dossier « {name} »",
+  "moveFolderDescription": "Les documents qu’il contient conservent leur historique de versions, leurs commentaires et leurs partages. Les documents de la corbeille restent sur place si le dossier passe dans un autre espace de travail.",
+  "moveProgress": "Déplacement de {current} sur {total}…",
+  "moveBlocked": "Indisponible",
+  "moveFolderFailedHeading": "Impossible de déplacer le dossier",
+  "moveManyFailedHeading": {
+    "one": "{count} fichier n’a pas pu être déplacé",
+    "many": "{count} fichiers n’ont pas pu être déplacés"
+  },
+  "batchPartialDescription": "Les autres ont été déplacés. Fermez cette fenêtre pour les voir à leur nouvel emplacement, ou réessayez pour ceux de la liste.",
+  "movedMany": {
+    "one": "{count} fichier déplacé.",
+    "many": "{count} fichiers déplacés."
+  },
+  "folderMoved": "Dossier « {name} » déplacé.",
+  "movedWhere": "Maintenant dans {workspace}.",
+  "movedWhereFolder": "Maintenant dans {folder}, dans {workspace}.",
+  "homeMoveTo": "Déplacer vers…",
+  "homeSelectedCount": {
+    "one": "{count} sélectionné",
+    "many": "{count} sélectionnés"
+  },
+  "homeSelectionBar": "Fichiers sélectionnés",
+  "homeSelectionClear": "Désélectionner",
+  "homeSelected": "Sélectionné",
+  "homeSelectionLimit": {
+    "one": "Vous pouvez sélectionner jusqu’à {count} fichier à la fois.",
+    "many": "Vous pouvez sélectionner jusqu’à {count} fichiers à la fois."
+  },
+  "selectionMoveItem": {
+    "one": "Déplacer {count} fichier…",
+    "many": "Déplacer {count} fichiers…"
+  },
+  "selectionTrashItem": {
+    "one": "Placer {count} fichier dans la corbeille…",
+    "many": "Placer {count} fichiers dans la corbeille…"
+  },
+  "trashManyHeading": {
+    "one": "Placer {count} fichier dans la corbeille ?",
+    "many": "Placer {count} fichiers dans la corbeille ?"
+  },
+  "trashManyDescription": "Ils vont dans la corbeille pour toutes les personnes qui peuvent les ouvrir. Vous pouvez les restaurer depuis la corbeille pendant un certain temps.",
+  "trashProgress": "Mise à la corbeille de {current} sur {total}…",
+  "trashManyFailedHeading": {
+    "one": "{count} fichier n’a pas pu être placé dans la corbeille",
+    "many": "{count} fichiers n’ont pas pu être placés dans la corbeille"
+  },
+  "batchTrashFailed": "Cet appareil n’a pas pu l’enregistrer. Réessayez.",
   "nameRequired": "Saisissez un nom.",
   "nameHasSeparator": "Un nom ne peut pas contenir « / ».",
   "folderNameLabel": "Nom",

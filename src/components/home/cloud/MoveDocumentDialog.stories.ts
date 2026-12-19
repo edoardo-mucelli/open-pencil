@@ -9,7 +9,10 @@ import type { SaveDestination } from '@/components/save-to/types'
 import MoveDocumentDialog from './MoveDocumentDialog.vue'
 
 type Args = {
-  name: string
+  heading: string
+  description?: string
+  failedHeading?: string
+  blocked?: MoveLocation | null
   destinations: SaveDestination[]
   listings: Record<string, FolderListing>
   current: MoveLocation | null
@@ -58,7 +61,8 @@ const meta = {
   title: 'App/Cloud/Move Document Dialog',
   tags: ['autodocs'],
   args: {
-    name: 'Course summary',
+    heading: 'Move “Course summary”',
+    blocked: null,
     destinations,
     listings,
     current,
@@ -72,7 +76,7 @@ const meta = {
     setup: () => ({ args, selection: ref(args.selection) }),
     template: `
       <div class="h-160">
-        <MoveDocumentDialog :open="true" v-model:selection="selection" :name="args.name" :destinations="args.destinations" :listings="args.listings" :current="args.current" :state="args.state" @move="args.onMove" @load="args.onLoad" />
+        <MoveDocumentDialog :open="true" v-model:selection="selection" :heading="args.heading" :description="args.description" :failed-heading="args.failedHeading" :blocked="args.blocked" :destinations="args.destinations" :listings="args.listings" :current="args.current" :state="args.state" @move="args.onMove" @load="args.onLoad" />
       </div>`
   })
 } satisfies Meta<Args>
@@ -216,4 +220,67 @@ export const Unavailable: Story = {
 }
 export const NoOtherWorkspace: Story = {
   args: { destinations: [], listings: {}, current: null }
+}
+
+/** Many files move one after another, and the dialog says which one it is on. */
+export const ManyMoving: Story = {
+  args: {
+    heading: 'Move 8 files',
+    current: null,
+    state: { kind: 'moving', progress: { current: 3, total: 8 } },
+    selection: { key: 'official/personal', path: ['Sketches'] }
+  },
+  play: async () => {
+    await expect(await within(dialog()).findByText('Moving 3 of 8…')).toBeVisible()
+  }
+}
+
+/** The files that did not move are listed with why; the others went where they were sent. */
+export const ManyPartialFailure: Story = {
+  args: {
+    heading: 'Move 2 files',
+    current: null,
+    state: {
+      kind: 'partial',
+      failed: [
+        { id: '1', name: 'Prodotto / Roadmap', failure: 'forbidden' },
+        { id: '2', name: 'Onboarding flow', failure: 'not-movable' }
+      ]
+    },
+    selection: { key: 'official/personal', path: ['Sketches'] }
+  },
+  play: async () => {
+    const body = within(dialog())
+    await expect(await body.findByText('2 files couldn’t be moved')).toBeVisible()
+    await expect(body.getByText('Prodotto / Roadmap')).toBeVisible()
+    await expect(body.getByText('Onboarding flow')).toBeVisible()
+    await expect(body.getAllByRole('listitem')).toHaveLength(2)
+  }
+}
+
+/**
+ * A folder is moved: it and the folders inside it are shown but cannot be picked, and the folder
+ * it is in now is marked as the current location.
+ */
+export const MoveFolder: Story = {
+  args: {
+    heading: 'Move the folder “Archivio”',
+    description:
+      'The documents in it keep their version history, comments, and shares. Documents in Trash stay behind if it goes to another workspace.',
+    failedHeading: 'Couldn’t move the folder',
+    current: { key: 'official/design', path: ['Prodotto'] },
+    blocked: { key: 'official/design', path: ['Prodotto', 'Archivio'] }
+  },
+  play: async () => {
+    const body = within(dialog())
+    const archive = await body.findByRole('treeitem', { name: /Archivio/ })
+    await expect(archive).toHaveTextContent('Not available')
+    await expect(body.getByRole('treeitem', { name: /Prodotto/ })).toHaveTextContent(
+      'Current location'
+    )
+    await userEvent.click(archive)
+    await expect(body.getByRole('button', { name: 'Move here' })).toBeDisabled()
+    await userEvent.click(await body.findByRole('treeitem', { name: /Doop/ }))
+    await expect(body.getByRole('button', { name: 'Move here' })).toBeEnabled()
+  }
 }

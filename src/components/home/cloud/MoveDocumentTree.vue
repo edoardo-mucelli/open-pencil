@@ -10,6 +10,7 @@ import {
   expandedFor,
   expandableIDs,
   folderExists,
+  isBlockedLocation,
   isPickerPlace,
   locationNodeID,
   pickerPlaces,
@@ -46,6 +47,7 @@ const {
   destinations,
   listings,
   current = null,
+  blocked = null,
   disabled = false
 } = defineProps<{
   /** The workspaces it may go to, in the order shown. */
@@ -54,6 +56,8 @@ const {
   listings: Readonly<Record<string, FolderListing>>
   /** Where the document is now. */
   current?: MoveLocation | null
+  /** A folder being moved: it and the folders inside it are shown, but cannot be picked. */
+  blocked?: MoveLocation | null
   disabled?: boolean
 }>()
 /** The place picked, none until the person picks one. */
@@ -129,7 +133,7 @@ onBeforeUnmount(() => {
 /** A press or Enter on a row picks its place; the tree's own selection stays out of it. */
 function choose(event: CustomEvent, node: PickerNode) {
   event.preventDefault()
-  if (disabled || !isPickerPlace(node)) return
+  if (disabled || !isPickerPlace(node) || isBlockedLocation(node.location, blocked)) return
   if (draft.value && !sameLocation(draft.value, node.location)) draft.value = null
   // New folder needs the workspace read, even when the person picks it without opening it.
   emit('load', node.location.key)
@@ -202,6 +206,7 @@ function create(name: string) {
             :expanded="isExpanded"
             :has-children="row.hasChildren"
             :current="isPickerPlace(row.value) && sameLocation(row.value.location, current)"
+            :blocked="isPickerPlace(row.value) && isBlockedLocation(row.value.location, blocked)"
             @toggle="handleToggle"
             @retry="emit('load', $event)"
             @create="create"

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { computed, inject } from 'vue'
+
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import type { FolderEntry } from '@/app/home/folders'
+import { documentSelectionKey } from '@/app/home/selection/context'
 import DocumentEntry from '@/components/home/document/DocumentEntry.vue'
 import Tip from '@/components/ui/overlay/Tip.vue'
 
@@ -37,16 +40,28 @@ const emit = defineEmits<{
 
 const t = useMessages('cloud/editor')
 const files = useMessages('files')
-// The menu and the delete confirmation name the whole document, wherever it is listed.
-const menu = (document: CloudDocumentRow) =>
-  canDelete
-    ? {
-        actions: files.value.documentActions({ name: document.name }),
-        delete: files.value.deleteDocument,
-        rename: canRename ? files.value.renameDocument : undefined,
-        move: canMove ? files.value.moveDocument : undefined
-      }
-    : undefined
+// Where the workspace view lets documents be selected, only for those who may delete them.
+const selection = inject(documentSelectionKey, null)
+const selecting = computed(() => (canDelete ? selection : null))
+// The menu and the delete confirmation name the whole document, wherever it is listed. On a
+// selected card they are about the whole selection, which has no one name to rename.
+const menu = (document: CloudDocumentRow) => {
+  if (!canDelete) return undefined
+  const count = selection?.selected.value.size ?? 0
+  if (selection?.selected.value.has(document.id)) {
+    return {
+      actions: files.value.documentActions({ name: document.name }),
+      delete: t.value.selectionTrashItem(count),
+      move: canMove ? t.value.selectionMoveItem(count) : undefined
+    }
+  }
+  return {
+    actions: files.value.documentActions({ name: document.name }),
+    delete: files.value.deleteDocument,
+    rename: canRename ? files.value.renameDocument : undefined,
+    move: canMove ? files.value.moveDocument : undefined
+  }
+}
 const metadata = (document: CloudDocumentRow) =>
   document.editedBy ? `${document.editedAt} · ${document.editedBy}` : document.editedAt
 </script>
@@ -68,6 +83,9 @@ const metadata = (document: CloudDocumentRow) =>
       :metadata="metadata(document)"
       :previewURL="document.previewURL"
       :menu="menu(document)"
+      :selectable="selecting !== null"
+      :selected="selecting?.selected.value.has(document.id) ?? false"
+      @select="selecting?.select(document.id, $event)"
       @open="emit('open', document)"
       @delete="emit('delete', document)"
       @move="emit('move', document)"

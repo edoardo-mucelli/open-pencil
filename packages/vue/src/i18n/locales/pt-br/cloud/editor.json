@@ -121,6 +121,58 @@
   "moveFailed": "O servidor não moveu o documento. Tente novamente em instantes.",
   "moved": "“{name}” foi movido para {workspace}.",
   "movedToFolder": "“{name}” foi movido para {folder} em {workspace}.",
+  "moveManyHeading": {
+    "one": "Mover {count} arquivo",
+    "many": "Mover {count} arquivos"
+  },
+  "moveFolderHeading": "Mover a pasta “{name}”",
+  "moveFolderDescription": "Os documentos dentro dela mantêm o histórico de versões, os comentários e os compartilhamentos. Os documentos na lixeira ficam onde estão se a pasta for para outro espaço de trabalho.",
+  "moveProgress": "Movendo {current} de {total}…",
+  "moveBlocked": "Indisponível",
+  "moveFolderFailedHeading": "Não foi possível mover a pasta",
+  "moveManyFailedHeading": {
+    "one": "Não foi possível mover {count} arquivo",
+    "many": "Não foi possível mover {count} arquivos"
+  },
+  "batchPartialDescription": "Os outros foram movidos. Feche isto para vê-los onde estão, ou tente de novo com os listados.",
+  "movedMany": {
+    "one": "{count} arquivo movido.",
+    "many": "{count} arquivos movidos."
+  },
+  "folderMoved": "Pasta “{name}” movida.",
+  "movedWhere": "Agora em {workspace}.",
+  "movedWhereFolder": "Agora em {folder} em {workspace}.",
+  "homeMoveTo": "Mover para…",
+  "homeSelectedCount": {
+    "one": "{count} selecionado",
+    "many": "{count} selecionados"
+  },
+  "homeSelectionBar": "Arquivos selecionados",
+  "homeSelectionClear": "Desmarcar",
+  "homeSelected": "Selecionado",
+  "homeSelectionLimit": {
+    "one": "Você pode selecionar até {count} arquivo por vez.",
+    "many": "Você pode selecionar até {count} arquivos por vez."
+  },
+  "selectionMoveItem": {
+    "one": "Mover {count} arquivo…",
+    "many": "Mover {count} arquivos…"
+  },
+  "selectionTrashItem": {
+    "one": "Mover {count} arquivo para a lixeira…",
+    "many": "Mover {count} arquivos para a lixeira…"
+  },
+  "trashManyHeading": {
+    "one": "Mover {count} arquivo para a lixeira?",
+    "many": "Mover {count} arquivos para a lixeira?"
+  },
+  "trashManyDescription": "Eles vão para a lixeira para todos que podem abri-los. Você pode restaurá-los de lá por um tempo.",
+  "trashProgress": "Movendo {current} de {total} para a lixeira…",
+  "trashManyFailedHeading": {
+    "one": "Não foi possível mover {count} arquivo para a lixeira",
+    "many": "Não foi possível mover {count} arquivos para a lixeira"
+  },
+  "batchTrashFailed": "Este dispositivo não conseguiu registrar. Tente de novo.",
   "nameRequired": "Digite um nome.",
   "nameHasSeparator": "Um nome não pode conter “ / ”.",
   "folderNameLabel": "Nome",

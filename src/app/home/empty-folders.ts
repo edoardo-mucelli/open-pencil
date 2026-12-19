@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { isUnder, splitFolderName } from '@open-pencil/cloud/contract'
 
 import { folderKey } from './folders'
-import { renamedFolderPath } from './folders/names'
+import { movedFolderPath, renamedFolderPath } from './folders/names'
 
 const emptyFoldersSchema = v.array(v.array(v.string()))
 
@@ -44,6 +44,18 @@ export function withRenamedEmptyFolder(
   const renamed = folders.map((path) => renamedFolderPath(path, folder, name) ?? [...path])
   return renamed.filter(
     (path, index) => renamed.findIndex((other) => folderKey(other) === folderKey(path)) === index
+  )
+}
+
+/** `folders` once `folder` is moved into `to`, those under it following; none twice. */
+export function withMovedEmptyFolder(
+  folders: readonly (readonly string[])[],
+  folder: readonly string[],
+  to: readonly string[]
+): string[][] {
+  const moved = folders.map((path) => movedFolderPath(path, folder, to) ?? [...path])
+  return moved.filter(
+    (path, index) => moved.findIndex((other) => folderKey(other) === folderKey(path)) === index
   )
 }
 
@@ -104,11 +116,17 @@ export function useEmptyFolders(workspaceId: () => string) {
     if (!isEqual(renamed, folders.value)) stored.value = renamed
   }
 
+  /** Follows a folder that was moved into `to`, whether or not it held documents. */
+  function move(folder: readonly string[], to: readonly string[]): void {
+    const moved = withMovedEmptyFolder(folders.value, folder, to)
+    if (!isEqual(moved, folders.value)) stored.value = moved
+  }
+
   /** Forgets a folder, and the ones under it, that went to Trash. */
   function drop(folder: readonly string[]): void {
     const kept = withoutEmptyFolder(folders.value, folder)
     if (kept.length !== folders.value.length) stored.value = kept
   }
 
-  return { folders, add, prune, rename, drop }
+  return { folders, add, prune, rename, move, drop }
 }

@@ -4,6 +4,7 @@ import {
   parseEmptyFolders,
   stillEmptyFolders,
   withEmptyFolder,
+  withMovedEmptyFolder,
   withRenamedEmptyFolder,
   withoutEmptyFolder
 } from '@/app/home/empty-folders'
@@ -38,6 +39,28 @@ describe('empty folders waiting for a document', () => {
 
   test('a rename onto a folder that is there joins them', () => {
     expect(withRenamedEmptyFolder([['A'], ['Z']], ['A'], 'Z')).toEqual([['Z']])
+  })
+
+  test('follows a folder moved into another, and the folders inside it', () => {
+    expect(withMovedEmptyFolder([['A', 'B'], ['A', 'B', 'C'], ['D']], ['A', 'B'], ['X'])).toEqual([
+      ['X', 'B'],
+      ['X', 'B', 'C'],
+      ['D']
+    ])
+    expect(withMovedEmptyFolder([['A', 'B']], ['A', 'B'], [])).toEqual([['B']])
+  })
+
+  test('a move onto a folder that is there joins them', () => {
+    expect(
+      withMovedEmptyFolder(
+        [
+          ['A', 'B'],
+          ['X', 'B']
+        ],
+        ['A', 'B'],
+        ['X']
+      )
+    ).toEqual([['X', 'B']])
   })
 
   test('a folder that went to Trash takes the ones inside it along', () => {

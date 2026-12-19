@@ -106,6 +106,58 @@
   "moveFailed": "El servidor no movió el documento. Inténtalo de nuevo en un momento.",
   "moved": "«{name}» se movió a {workspace}.",
   "movedToFolder": "«{name}» se movió a {folder} en {workspace}.",
+  "moveManyHeading": {
+    "one": "Mover {count} archivo",
+    "many": "Mover {count} archivos"
+  },
+  "moveFolderHeading": "Mover la carpeta «{name}»",
+  "moveFolderDescription": "Los documentos que contiene conservan su historial de versiones, comentarios y accesos compartidos. Los documentos de la papelera se quedan donde están si la carpeta pasa a otro espacio de trabajo.",
+  "moveProgress": "Moviendo {current} de {total}…",
+  "moveBlocked": "No disponible",
+  "moveFolderFailedHeading": "No se pudo mover la carpeta",
+  "moveManyFailedHeading": {
+    "one": "No se pudo mover {count} archivo",
+    "many": "No se pudieron mover {count} archivos"
+  },
+  "batchPartialDescription": "Los demás se movieron. Cierra esto para verlos donde están, o vuelve a intentarlo con los de la lista.",
+  "movedMany": {
+    "one": "Se movió {count} archivo.",
+    "many": "Se movieron {count} archivos."
+  },
+  "folderMoved": "Se movió la carpeta «{name}».",
+  "movedWhere": "Ahora en {workspace}.",
+  "movedWhereFolder": "Ahora en {folder} de {workspace}.",
+  "homeMoveTo": "Mover a…",
+  "homeSelectedCount": {
+    "one": "{count} seleccionado",
+    "many": "{count} seleccionados"
+  },
+  "homeSelectionBar": "Archivos seleccionados",
+  "homeSelectionClear": "Deseleccionar",
+  "homeSelected": "Seleccionado",
+  "homeSelectionLimit": {
+    "one": "Puedes seleccionar hasta {count} archivo a la vez.",
+    "many": "Puedes seleccionar hasta {count} archivos a la vez."
+  },
+  "selectionMoveItem": {
+    "one": "Mover {count} archivo…",
+    "many": "Mover {count} archivos…"
+  },
+  "selectionTrashItem": {
+    "one": "Mover {count} archivo a la papelera…",
+    "many": "Mover {count} archivos a la papelera…"
+  },
+  "trashManyHeading": {
+    "one": "¿Mover {count} archivo a la papelera?",
+    "many": "¿Mover {count} archivos a la papelera?"
+  },
+  "trashManyDescription": "Pasan a la papelera para todas las personas que pueden abrirlos. Puedes restaurarlos desde allí durante un tiempo.",
+  "trashProgress": "Moviendo {current} de {total} a la papelera…",
+  "trashManyFailedHeading": {
+    "one": "No se pudo mover {count} archivo a la papelera",
+    "many": "No se pudieron mover {count} archivos a la papelera"
+  },
+  "batchTrashFailed": "Este dispositivo no pudo registrarlo. Inténtalo de nuevo.",
   "nameRequired": "Escribe un nombre.",
   "nameHasSeparator": "Un nombre no puede contener “ / ”.",
   "folderNameLabel": "Nombre",
