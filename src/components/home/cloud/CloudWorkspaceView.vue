@@ -4,6 +4,7 @@ import { computed, provide, watch } from 'vue'
 import { useLocale, useMessages } from '@open-pencil/vue/i18n'
 
 import { buildFolderTree, folderChain, type FolderNode, type FolderRow } from '@/app/home/folders'
+import { searchFolderTree, searchOpenFolderIDs } from '@/app/home/folders/search'
 import { useOpenFolders } from '@/app/home/open-folders'
 import { visibleDocumentIDs } from '@/app/home/selection'
 import { documentSelectionKey } from '@/app/home/selection/context'
@@ -38,7 +39,8 @@ const {
   folderScope = null,
   canMove = false,
   canOrganize = false,
-  folders = []
+  folders = [],
+  query = ''
 } = defineProps<{
   heading: string
   subtitle?: string
@@ -53,7 +55,7 @@ const {
   canDelete?: boolean
   /**
    * The workspace whose files are grouped into its folders, under which each folder's open state
-   * is kept; none lists the files flat, as a search does.
+   * is kept; none lists the files flat.
    */
   folderScope?: string | null
   /** The person may ask to move the designs listed here to another workspace. */
@@ -62,6 +64,11 @@ const {
   canOrganize?: boolean
   /** The workspace's folders on the server, empty ones too, which the documents sit in by `folderId`. */
   folders?: readonly FolderRow[]
+  /**
+   * Home's search, already folded with `searchFold`. Folders stay listed with only the documents
+   * that match, and those holding a match open; `documents` are still all of the workspace's.
+   */
+  query?: string
 }>()
 
 const view = defineModel<'grid' | 'list'>('view', { default: 'grid' })
@@ -109,22 +116,42 @@ const tree = computed(() =>
         locale: locale.value
       })
 )
+// The tree as drawn: during a search, every folder with only the documents that match.
+const shown = computed(() => (tree.value ? searchFolderTree(tree.value, query) : null))
+const search = computed(() =>
+  query && shown.value ? { query, open: searchOpenFolderIDs(shown.value) } : null
+)
+const nothingFound = computed(
+  () =>
+    shown.value !== null &&
+    search.value !== null &&
+    shown.value.documents.length === 0 &&
+    shown.value.folders.every((folder) => folder.count === 0)
+)
 // A workspace that is one folder shows it open; with more, or with loose files, all start closed.
 const openFolders = useOpenFolders(
   () => folderScope ?? '',
   () => {
     const [only, ...others] = tree.value?.folders ?? []
     return only && !others.length && !tree.value?.documents.length ? [only.id] : []
-  }
+  },
+  () => search.value
 )
 // Documents are selected where the person may delete them; the range a Shift click takes follows
-// the cards as drawn, folders that are closed left out.
+// the cards as drawn, folders that are closed left out, and a search keeps only its matches.
 const selecting = useDocumentSelection(selection, {
   order: () =>
-    tree.value
-      ? visibleDocumentIDs(tree.value, (document) => document.id, openFolders.isOpen)
+    shown.value
+      ? visibleDocumentIDs(shown.value, (document) => document.id, openFolders.isOpen)
       : flat.value.map((entry) => entry.item.id),
-  listed: () => documents.map((document) => document.id),
+  listed: () =>
+    shown.value
+      ? visibleDocumentIDs(
+          shown.value,
+          (document) => document.id,
+          () => true
+        )
+      : documents.map((document) => document.id),
   limited: () => emit('selectionLimit')
 })
 provide(documentSelectionKey, { selected: selecting.selected, select: selecting.select })
@@ -274,12 +301,27 @@ watch(
       </template>
     </AppPlaceholder>
 
-    <div v-else-if="tree" class="flex min-w-0 flex-col gap-5">
+    <AppPlaceholder
+      v-else-if="nothingFound && !shown?.folders.length"
+      size="compact"
+      :fill="false"
+      :label="common.noResults"
+      :ui="{ root: 'rounded-lg border border-dashed border-border py-8' }"
+    >
+      <template #icon><icon-lucide-search-x class="size-4" /></template>
+    </AppPlaceholder>
+
+    <div
+      v-else-if="shown"
+      :data-view="view"
+      class="flex min-w-0 flex-col gap-5 data-[view=list]:gap-3"
+    >
       <CloudFolder
-        v-for="folder in tree.folders"
+        v-for="folder in shown.folders"
         :key="folder.id"
         :folder="folder"
         :view="view"
+        :searching="search !== null"
         :can-delete="canDelete"
         :can-move="canMove"
         :can-organize="canOrganize"
@@ -295,8 +337,8 @@ watch(
         @trash-folder="emit('trashFolder', $event)"
       />
       <CloudDocumentList
-        v-if="tree.documents.length"
-        :entries="tree.documents"
+        v-if="shown.documents.length"
+        :entries="shown.documents"
         :view="view"
         :can-delete="canDelete"
         :can-move="canMove"

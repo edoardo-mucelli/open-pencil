@@ -360,6 +360,11 @@
   "homeNewFolder": "Neuer Ordner",
   "homeFolderTrash": "In den Papierkorb verschieben …",
   "homeFolderEmpty": "Leer",
+  "homeFolderMatches": {
+    "one": "{count} Treffer",
+    "many": "{count} Treffer"
+  },
+  "homeFolderNoMatches": "Keine Treffer",
   "homeLoadingFiles": "Dateien werden geladen",
   "homeEmptyWorkspace": "Noch keine Dateien in {workspace}",
   "homeEmptyWorkspaceDescription": "Erstelle hier ein Design oder speichere eine geöffnete Datei über das Menü „Datei“ in diesem Arbeitsbereich.",

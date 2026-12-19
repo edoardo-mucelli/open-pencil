@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 
 import { buildFolderTree, type FolderNode } from '@/app/home/folders'
+import { searchFolderTree, searchOpenFolderIDs } from '@/app/home/folders/search'
 
 import CloudFolder from './CloudFolder.vue'
 import { folderDocuments, previewFolders } from './preview-data'
@@ -12,6 +13,8 @@ type Args = {
   view: 'grid' | 'list'
   canOrganize: boolean
   open: boolean
+  /** Home is searching, and these folders are open for its matches. */
+  searching?: string[]
   onRenameFolder: (folder: FolderNode<CloudDocumentRow>) => void
   onNewFolder: (folder: FolderNode<CloudDocumentRow>) => void
   onTrashFolder: (folder: FolderNode<CloudDocumentRow>) => void
@@ -49,7 +52,8 @@ const meta = {
           :can-delete="true"
           :can-move="true"
           :can-organize="args.canOrganize"
-          :is-open="() => args.open"
+          :searching="Boolean(args.searching)"
+          :is-open="(id) => (args.searching ? args.searching.includes(id) : args.open)"
           @rename-folder="args.onRenameFolder"
           @new-folder="args.onNewFolder"
           @trash-folder="args.onTrashFolder"
@@ -99,3 +103,21 @@ export const Empty: Story = {
 export const WithEmptySubfolder: Story = { args: { folder: prodotto } }
 
 export const Grid: Story = { args: { view: 'grid' } }
+
+const searched = searchFolderTree(tree, 'interv')
+const searchedDoop = searched.folders.find((folder) => folder.name === 'Doop')
+if (!searchedDoop) throw new Error('The search lost a folder')
+
+/**
+ * During a search the folder keeps its subfolders and shows only its matches, here two levels
+ * down, with the open state the search gives; a subfolder with none says so and stays closed.
+ */
+export const Search: Story = {
+  args: { folder: searchedDoop, searching: [...searchOpenFolderIDs(searched)] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Interviste')).toBeVisible()
+    await expect(canvas.queryByText('1 di 4')).toBeNull()
+    await expect(canvas.getByText('No matches')).toBeVisible()
+  }
+}

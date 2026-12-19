@@ -417,6 +417,10 @@
   "homeNewFolder": "새 폴더",
   "homeFolderTrash": "휴지통으로 이동…",
   "homeFolderEmpty": "비어 있음",
+  "homeFolderMatches": {
+    "many": "일치 {count}개"
+  },
+  "homeFolderNoMatches": "일치 항목 없음",
   "homeLoadingFiles": "파일 불러오는 중",
   "homeEmptyWorkspace": "{workspace}에 아직 파일이 없습니다",
   "homeEmptyWorkspaceDescription": "여기에서 디자인을 새로 만들거나, 파일 메뉴에서 열려 있는 파일을 이 워크스페이스에 저장하세요.",

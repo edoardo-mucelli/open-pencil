@@ -38,8 +38,6 @@ export type CloudDocumentRow = {
   libraryName?: string
   /** The folder of its workspace it is in; none at the top. */
   folderId?: string | null
-  /** The folders it is in as a path, such as `Doop / Archive`, for a flat list like a search. */
-  folderPath?: string
 }
 
 /** A document in Trash as Home lists it. */

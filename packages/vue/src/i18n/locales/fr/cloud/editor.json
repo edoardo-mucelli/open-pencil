@@ -360,6 +360,11 @@
   "homeNewFolder": "Nouveau dossier",
   "homeFolderTrash": "Placer dans la corbeille…",
   "homeFolderEmpty": "Vide",
+  "homeFolderMatches": {
+    "one": "{count} résultat",
+    "many": "{count} résultats"
+  },
+  "homeFolderNoMatches": "Aucun résultat",
   "homeLoadingFiles": "Chargement des fichiers",
   "homeEmptyWorkspace": "Aucun fichier dans {workspace} pour le moment",
   "homeEmptyWorkspaceDescription": "Créez un design ici, ou enregistrez un fichier ouvert dans cet espace de travail depuis le menu Fichier.",

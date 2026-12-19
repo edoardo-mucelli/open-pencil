@@ -375,6 +375,12 @@
   "homeNewFolder": "Nowy folder",
   "homeFolderTrash": "Przenieś do kosza…",
   "homeFolderEmpty": "Pusty",
+  "homeFolderMatches": {
+    "one": "{count} wynik",
+    "few": "{count} wyniki",
+    "many": "{count} wyników"
+  },
+  "homeFolderNoMatches": "Brak wyników",
   "homeLoadingFiles": "Ładowanie plików",
   "homeEmptyWorkspace": "W obszarze {workspace} nie ma jeszcze plików",
   "homeEmptyWorkspaceDescription": "Utwórz tu projekt lub zapisz otwarty plik w tym obszarze roboczym z menu „Plik”.",

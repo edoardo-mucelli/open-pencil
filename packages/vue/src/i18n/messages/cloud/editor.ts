@@ -506,6 +506,13 @@ export const cloudMessageDefaults = {
   homeFolderTrash: 'Move to Trash…',
   // A folder with no document in it yet.
   homeFolderEmpty: 'Empty',
+  // During a search, the documents a folder shows because they match, subfolders included.
+  homeFolderMatches: count({
+    one: '{count} match',
+    many: '{count} matches'
+  }),
+  // During a search, a folder that holds nothing matching.
+  homeFolderNoMatches: 'No matches',
   homeLoadingFiles: 'Loading files',
   homeEmptyWorkspace: params('No files in {workspace} yet'),
   homeEmptyWorkspaceDescription:

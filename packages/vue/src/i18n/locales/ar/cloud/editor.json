@@ -492,6 +492,15 @@
   "homeNewFolder": "مجلد جديد",
   "homeFolderTrash": "نقل إلى سلة المهملات…",
   "homeFolderEmpty": "فارغ",
+  "homeFolderMatches": {
+    "zero": "لا توجد نتائج",
+    "one": "نتيجة واحدة",
+    "two": "نتيجتان",
+    "few": "{count} نتائج",
+    "many": "{count} نتيجة",
+    "other": "{count} نتيجة"
+  },
+  "homeFolderNoMatches": "لا توجد نتائج",
   "homeLoadingFiles": "جارٍ تحميل الملفات",
   "homeEmptyWorkspace": "لا توجد ملفات في {workspace} بعد",
   "homeEmptyWorkspaceDescription": "أنشئ تصميمًا هنا، أو احفظ ملفًا مفتوحًا في مساحة العمل هذه من قائمة «ملف».",

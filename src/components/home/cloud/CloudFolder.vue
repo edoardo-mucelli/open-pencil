@@ -39,10 +39,13 @@ const {
   canDelete = false,
   canMove = false,
   canOrganize = false,
+  searching = false,
   isOpen
 } = defineProps<{
   folder: FolderNode<CloudDocumentRow>
   view: 'grid' | 'list'
+  /** Home is searching, so the folder holds only its matches, which its count says. */
+  searching?: boolean
   canDelete?: boolean
   canMove?: boolean
   /** The person may rename documents and manage folders here. */
@@ -67,6 +70,13 @@ const menuUI = computed(() => {
   return { ...ui, destructive: useMenuUI({ item: 'justify-start gap-2 text-error' }).item }
 })
 const empty = computed(() => folder.count === 0 && folder.folders.length === 0)
+const countLabel = computed(() => {
+  if (searching) {
+    return folder.count > 0 ? t.value.homeFolderMatches(folder.count) : t.value.homeFolderNoMatches
+  }
+  if (empty.value) return t.value.homeFolderEmpty
+  return folder.count > 0 ? t.value.homeFolderCount(folder.count) : null
+})
 const hasContent = computed(() => folder.folders.length > 0 || folder.documents.length > 0)
 </script>
 
@@ -87,11 +97,8 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
         <AppContextMenuTrigger as="span" class="flex min-w-0 items-center gap-2">
           <icon-lucide-folder class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
           <span class="truncate">{{ folder.name }}</span>
-          <span v-if="empty" class="shrink-0 text-xs font-normal text-muted">{{
-            t.homeFolderEmpty
-          }}</span>
-          <span v-else-if="folder.count > 0" class="shrink-0 text-xs font-normal text-muted">{{
-            t.homeFolderCount(folder.count)
+          <span v-if="countLabel" class="shrink-0 text-xs font-normal text-muted">{{
+            countLabel
           }}</span>
         </AppContextMenuTrigger>
         <ContextMenuPortal v-if="canOrganize">
@@ -173,12 +180,21 @@ const hasContent = computed(() => folder.folders.length > 0 || folder.documents.
         </DropdownMenuPortal>
       </AppDropdownMenuRoot>
     </template>
-    <div v-if="hasContent" class="flex min-w-0 flex-col gap-5 ps-5 pt-3 pb-2">
+    <!--
+      A list's rows sit closer than cards, and draw their focus inside their own box, so they need
+      no room below; cards keep some for their focus ring, which the animated content would clip.
+    -->
+    <div
+      v-if="hasContent"
+      :data-view="view"
+      class="flex min-w-0 flex-col gap-5 ps-5 pt-3 pb-2 data-[view=list]:gap-3 data-[view=list]:pt-2 data-[view=list]:pb-0"
+    >
       <CloudFolder
         v-for="subfolder in folder.folders"
         :key="subfolder.id"
         :folder="subfolder"
         :view="view"
+        :searching="searching"
         :can-delete="canDelete"
         :can-move="canMove"
         :can-organize="canOrganize"

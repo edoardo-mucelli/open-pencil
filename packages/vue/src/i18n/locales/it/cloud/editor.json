@@ -360,6 +360,11 @@
   "homeNewFolder": "Nuova cartella",
   "homeFolderTrash": "Sposta nel cestino…",
   "homeFolderEmpty": "Vuota",
+  "homeFolderMatches": {
+    "one": "{count} risultato",
+    "many": "{count} risultati"
+  },
+  "homeFolderNoMatches": "Nessun risultato",
   "homeLoadingFiles": "Caricamento file",
   "homeEmptyWorkspace": "Ancora nessun file in {workspace}",
   "homeEmptyWorkspaceDescription": "Crea un design qui o salva un file aperto in quest’area di lavoro dal menu File.",

@@ -345,6 +345,10 @@
   "homeNewFolder": "新建文件夹",
   "homeFolderTrash": "移到回收站…",
   "homeFolderEmpty": "空",
+  "homeFolderMatches": {
+    "many": "{count} 个匹配项"
+  },
+  "homeFolderNoMatches": "无匹配项",
   "homeLoadingFiles": "正在加载文件",
   "homeEmptyWorkspace": "{workspace} 中还没有文件",
   "homeEmptyWorkspaceDescription": "在此创建设计，或通过“文件”菜单将打开的文件保存到此工作区。",

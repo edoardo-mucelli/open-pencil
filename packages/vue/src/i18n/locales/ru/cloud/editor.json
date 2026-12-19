@@ -375,6 +375,12 @@
   "homeNewFolder": "Новая папка",
   "homeFolderTrash": "Переместить в корзину…",
   "homeFolderEmpty": "Пустая",
+  "homeFolderMatches": {
+    "one": "{count} совпадение",
+    "few": "{count} совпадения",
+    "many": "{count} совпадений"
+  },
+  "homeFolderNoMatches": "Нет совпадений",
   "homeLoadingFiles": "Загрузка файлов",
   "homeEmptyWorkspace": "В пространстве {workspace} пока нет файлов",
   "homeEmptyWorkspaceDescription": "Создайте здесь дизайн или сохраните открытый файл в это рабочее пространство через меню «Файл».",

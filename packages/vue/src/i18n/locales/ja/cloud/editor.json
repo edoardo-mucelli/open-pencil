@@ -345,6 +345,10 @@
   "homeNewFolder": "新規フォルダ",
   "homeFolderTrash": "ゴミ箱に移動…",
   "homeFolderEmpty": "空",
+  "homeFolderMatches": {
+    "many": "{count} 件一致"
+  },
+  "homeFolderNoMatches": "一致なし",
   "homeLoadingFiles": "ファイルを読み込み中",
   "homeEmptyWorkspace": "{workspace} にはまだファイルがありません",
   "homeEmptyWorkspaceDescription": "ここでデザインを作成するか、「ファイル」メニューから開いているファイルをこのワークスペースに保存してください。",

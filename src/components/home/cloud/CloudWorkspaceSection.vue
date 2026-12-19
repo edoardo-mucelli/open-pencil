@@ -2,7 +2,6 @@
 import { computedAsync, useLocalStorage, useOnline } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import { searchFold } from '@open-pencil/std/strings'
 import { useDocumentWorkspace } from '@open-pencil/vue/document/workspace'
 import { useMessages } from '@open-pencil/vue/i18n'
 
@@ -16,7 +15,7 @@ import { findCloudServer } from '@/app/cloud/servers/store'
 import { cloudAPIClient, cloudConnection } from '@/app/cloud/sessions/connection'
 import { CLOUD_STORAGE_PROVIDER_ID } from '@/app/cloud/sessions/token'
 import { openWorkspaceMembers } from '@/app/cloud/workspaces/manage'
-import { folderChain, folderSubtreeIDs, type FolderNode } from '@/app/home/folders'
+import { folderSubtreeIDs, type FolderNode } from '@/app/home/folders'
 import { MAX_SELECTED_DOCUMENTS } from '@/app/home/selection'
 import { useDateFormat } from '@/app/i18n/date'
 import {
@@ -125,11 +124,6 @@ const rows = computed<CloudDocumentRow[]>(() =>
     id: document.id,
     name: document.name,
     folderId: document.folderId ?? null,
-    folderPath: query
-      ? folderChain(folders.folders.value, document.folderId ?? null)
-          .map((folder) => folder.name)
-          .join(' / ')
-      : undefined,
     kind: document.kind,
     previewURL: files.previewURL(document.id),
     editedAt: dates.relative(document.updatedAt),
@@ -152,10 +146,6 @@ const roles = computed(() => ({
   editor: t.value.roleEditor,
   admin: t.value.roleAdmin
 }))
-
-const matching = computed(() =>
-  query ? rows.value.filter((row) => searchFold(row.name).includes(query)) : rows.value
-)
 
 /** Conflicts are resolved in the document, so Review opens the first one. */
 function reviewConflicts() {
@@ -314,12 +304,13 @@ function refresh() {
     v-model:selection="selection"
     :heading="workspace.name"
     :role="roles[workspace.role]"
-    :documents="matching"
+    :documents="rows"
+    :query="query"
     :state="state"
     :usage="usage"
     :can-create="workspace.role !== 'viewer'"
     :can-delete="workspace.role !== 'viewer'"
-    :folder-scope="query ? null : workspace.id"
+    :folder-scope="workspace.id"
     :folders="folders.folders.value"
     :can-move="workspace.role !== 'viewer'"
     :can-organize="workspace.role !== 'viewer'"

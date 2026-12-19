@@ -432,6 +432,11 @@
   "homeNewFolder": "Nova pasta",
   "homeFolderTrash": "Mover para a lixeira…",
   "homeFolderEmpty": "Vazia",
+  "homeFolderMatches": {
+    "one": "{count} resultado",
+    "many": "{count} resultados"
+  },
+  "homeFolderNoMatches": "Nenhum resultado",
   "homeLoadingFiles": "Carregando arquivos",
   "homeEmptyWorkspace": "Ainda não há arquivos em {workspace}",
   "homeEmptyWorkspaceDescription": "Crie um design aqui ou salve um arquivo aberto neste espaço de trabalho pelo menu Arquivo.",

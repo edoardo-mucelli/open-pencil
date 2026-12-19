@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { fn } from 'storybook/test'
+import { expect, fn, within } from 'storybook/test'
 import { ref } from 'vue'
 import IconFolderOpen from '~icons/lucide/folder-open'
 import IconPlus from '~icons/lucide/plus'
@@ -37,6 +37,9 @@ type Args = {
   canOrganize?: boolean
   /** The workspace's folders on the server, those with no document yet too. */
   folders?: FolderRow[]
+  /** Home's search, folded as Home passes it on. */
+  query?: string
+  view?: 'grid' | 'list'
   documents: CloudDocumentRow[]
   state: 'loading' | 'ready' | 'offline' | 'error'
   usage: { usedBytes: number; totalBytes: number | null } | null
@@ -87,7 +90,12 @@ const meta = {
       IconSearch,
       IconUsers
     },
-    setup: () => ({ args, workspaces, query: ref(''), view: ref<'grid' | 'list'>('grid') }),
+    setup: () => ({
+      args,
+      workspaces,
+      query: ref(args.query ?? ''),
+      view: ref<'grid' | 'list'>(args.view ?? 'grid')
+    }),
     template: `
       <div :class="['flex h-dvh max-h-190 flex-col', args.realActions && '-m-8 max-h-none']">
         <HomeLayout>
@@ -133,6 +141,7 @@ const meta = {
             :folder-scope="args.folderScope"
             :can-organize="args.canOrganize"
             :folders="args.folders"
+            :query="args.query"
             @open="args.onOpen"
           />
         </HomeLayout>
@@ -149,7 +158,7 @@ export const NeedsAttention: Story = {
   args: { documents: previewDocuments }
 }
 
-/** Documents sit in the server's folders, to any depth; a search lists the files flat instead. */
+/** Documents sit in the server's folders, to any depth. */
 export const Folders: Story = {
   args: {
     documents: folderDocuments,
@@ -182,6 +191,35 @@ export const EmptyFolders: Story = {
     folderScope: 'design',
     canOrganize: true
   }
+}
+
+/**
+ * A search keeps every folder in its place with only the documents that match, and opens the
+ * folders that hold one, however deep; the others say they have no match.
+ */
+export const FolderSearch: Story = {
+  args: {
+    documents: folderDocuments,
+    folders: previewFolders,
+    subtitle: '8 files',
+    folderScope: 'design',
+    canOrganize: true,
+    query: 'interv'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Interviste')).toBeVisible()
+    await expect(canvas.queryByText('Roadmap')).toBeNull()
+    await expect(canvas.queryByText('Loose document')).toBeNull()
+    await expect(canvas.getAllByText('1 match')).toHaveLength(4)
+    await expect(canvas.getByText('Prodotto')).toBeVisible()
+    await expect(canvas.getAllByText('No matches').length).toBeGreaterThan(0)
+  }
+}
+
+/** The same search in the list view, where each folder's matches sit in a list of their own. */
+export const FolderSearchList: Story = {
+  args: { ...FolderSearch.args, query: 'di 4', view: 'list' }
 }
 
 export const Offline: Story = {
