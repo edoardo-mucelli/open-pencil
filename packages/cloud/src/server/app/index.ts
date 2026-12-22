@@ -60,9 +60,11 @@ export function createCloudApp(services: CloudServices) {
           oauth: Boolean(services.auth.oauth),
           callPairedTool: services.callPairedTool,
           icons: services.servesSite !== false,
-          viewTicket: services.auth.oauth
-            ? (grant) => signViewTicket(config.authSecret, grant)
-            : undefined,
+          // The widget frames this server's embed, so it is offered only where embeds are served.
+          viewTicket:
+            services.auth.oauth && config.embeddingEnabled
+              ? (grant) => signViewTicket(config.authSecret, grant)
+              : undefined,
           limit: limiters.agentPairingLimiter,
           onError: (error) =>
             void reportCloudError(services.reportError, 'MCP request failed', error, {

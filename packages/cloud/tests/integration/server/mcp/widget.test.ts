@@ -21,7 +21,11 @@ import { parseCloudServerConfig } from '#cloud/server'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import * as v from 'valibot'
 
-const config = parseCloudServerConfig({ ...accountAuthenticationConfig, oauthEnabled: true })
+const config = parseCloudServerConfig({
+  ...accountAuthenticationConfig,
+  oauthEnabled: true,
+  embeddingEnabled: true
+})
 const resource = cloudMCPResource(config.publicURL)
 
 const textSchema = v.object({
@@ -39,11 +43,15 @@ async function workspace(slug: string) {
   return (await api.workspaces.create({ body: { name: slug, slug } })).workspace.id
 }
 
-async function withClient<T>(token: string, use: (client: Client) => Promise<T>): Promise<T> {
+async function withClient<T>(
+  token: string,
+  use: (client: Client) => Promise<T>,
+  { app } = fixture
+): Promise<T> {
   const client = new Client({ name: 'widget-test', version: '0.0.0' })
   await client.connect(
     new StreamableHTTPClientTransport(new URL(resource), {
-      fetch: async (input, init) => fixture.app.fetch(new Request(input, init)),
+      fetch: async (input, init) => app.fetch(new Request(input, init)),
       requestInit: { headers: { Authorization: `Bearer ${token}` } }
     })
   )
@@ -201,4 +209,40 @@ describe('MCP document widget', () => {
       401
     )
   })
+})
+
+test('offers no widget where the server serves no embeds, which the widget frames', async () => {
+  const plain = parseCloudServerConfig({ ...accountAuthenticationConfig, oauthEnabled: true })
+  const closed = await createAccountAuthenticationFixture({ config: plain })
+  try {
+    const app = oauthTestApp(closed, plain.publicURL)
+    const owner = await createVerifiedCredentialAccount(closed, {
+      email: 'no-widget@example.com',
+      name: 'No widget',
+      password: 'widget-password-long-enough',
+      approved: true
+    })
+    const api = contractClient(closed.app, withCookie(owner.sessionCookie).headers)
+    const { workspace: own } = await api.workspaces.create({
+      body: { name: 'no-widget', slug: 'no-widget' }
+    })
+    const { access_token: token } = await app.connect({
+      clientId: await app.register(),
+      cookie: owner.sessionCookie,
+      workspaceId: own.id,
+      resource
+    })
+    await withClient(
+      token,
+      async (client) => {
+        const { tools } = await client.listTools()
+        expect(tools.some((tool) => tool.name === 'render')).toBe(true)
+        expect(tools.some((tool) => tool.name === CLOUD_MCP_VIEW_TOOL)).toBe(false)
+        expect(tools.filter((tool) => tool._meta?.ui)).toEqual([])
+      },
+      closed
+    )
+  } finally {
+    await closed.close()
+  }
 })
